@@ -15,7 +15,7 @@ active registry authentication path.
 
 The selected `@global-torque/ui-kit` 0.4.0 and
 `@global-torque/ui-primitives` 0.2.0 dependencies are GitHub release tarballs.
-Candidate 0.5.0 selects the `@global-torque/design-tokens` 0.5.0 GitHub
+Candidate 0.5.1 selects the `@global-torque/design-tokens` 0.5.0 GitHub
 release tarball. The already-published immutable `framework-v0.4.16` candidate
 uses the 0.4.0 tarball and is not rewritten by this branch. Any future release
 of this source requires a new package version and immutable framework tag;
@@ -25,10 +25,10 @@ Candidate creation installs the selected development dependencies through the
 committed frozen lockfile; no draft transport or derived lockfile overlay is
 supported.
 
-Candidate 0.5.0 reissues the seven-package cohort for the parsed-notification
+Candidate 0.5.1 reissues the seven-package cohort for the parsed-notification
 adapter contract. `RuntimeNotificationsAdapter.updateNotificationsData` now
 receives `INotification` instead of a raw transport string. `invest-data` and
-`invest-runtime` require the published `@global-torque/sdk` 0.6.1 GitHub Release
+`invest-runtime` require the published `@global-torque/sdk` 0.6.2 GitHub Release
 archive for the WebSocket transport. No npm publication, UI package publication,
 or application deployment is implied by this GitHub bridge candidate.
 The 0.4.16 candidate also moved `invest-data` and `invest-runtime` to the
@@ -133,8 +133,8 @@ source commit `7d86d208e32967f177f881ae7ad78d382ca3534f` completed its GitHub
 Release but was superseded before npm rollout when the redemption list contract
 changed; its tag and release bytes are never moved, reused, or repacked. The
 immutable release tag `framework-v0.4.16` retains the `0.4.16` candidate.
-Its tag and release bytes remain unchanged. Candidate 0.5.0 requires a new
-`framework-v0.5.0` tag after its release checks pass; future source changes
+Its tag and release bytes remain unchanged. Candidate 0.5.1 requires a new
+`framework-v0.5.1` tag after its release checks pass; future source changes
 require a new package version and immutable release tag, not a retag of an
 existing release. The prior `framework-v0.2.2`
 source tag, commit, and immutable artifact history remain retained for audit;

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 - 2026-12-01
 
 - Widened Ory session identity and device metadata contracts for omitted,
   optional, and explicit-null provider metadata without changing essential

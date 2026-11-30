@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 - 2026-12-01
+
+- Sidebar07 user avatar images use `object-fit: cover` to retain their
+  proportions.
+
 ## 0.4.17 candidate
 
 - `VPwaStatusStack` now renders update and offline status surfaces without

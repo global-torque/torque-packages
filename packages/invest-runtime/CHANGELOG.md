@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.1 - 2026-12-01
+
+### Changed
+
+- Native push enrollment preserves explicit consent, `alarm: false`, bundled
+  notification suppression, current-session cleanup, and truthful setup or
+  subscription failures while passing parsed notifications to the existing
+  adapter contract.
+- Uses the verified `@global-torque/sdk` 0.6.2 GitHub Release archive for the
+  existing WebSocket transport.
+
 ## 0.5.0 - 2026-11-27
 
 ### Breaking
