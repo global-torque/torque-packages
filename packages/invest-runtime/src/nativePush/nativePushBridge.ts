@@ -322,6 +322,9 @@ async function showAndroidForegroundNotification(
           smallIcon: "push_notification_icon",
           iconColor: "#b99b62",
           autoCancel: true,
+          // Display now; an exact alarm would send Android 12+ users to the
+          // "Alarms & reminders" settings screen on every foreground push.
+          isExactNotification: false,
           extra: {
             firebaseMessagingNotification: notification,
           },
@@ -567,10 +570,15 @@ async function ensureNativePushRegistration(
     await ensureAppResumeListener();
 
     let explainerDecision = readExplainerDecision(storage);
+    let permissionStatus =
+      await nativeModules.FirebaseMessaging.checkPermissions();
 
+    // The explainer is only shown while OS permission is missing, so an
+    // already granted permission (Android 12 and older, restored installs)
+    // counts as consent unless the user explicitly rejected the explainer.
     if (
       (!explainerDecision || explainerDecision === "deferred") &&
-      mode === "user-consent"
+      (mode === "user-consent" || permissionStatus.receive === "granted")
     ) {
       explainerDecision = "accepted";
       persistExplainerDecision(storage, explainerDecision);
@@ -581,8 +589,6 @@ async function ensureNativePushRegistration(
     }
 
     const storedPermissionDecision = readPermissionDecision(storage);
-    let permissionStatus =
-      await nativeModules.FirebaseMessaging.checkPermissions();
 
     if (
       storedPermissionDecision === "denied" &&

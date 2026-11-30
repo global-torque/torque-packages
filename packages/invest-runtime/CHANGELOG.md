@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Android foreground pushes are displayed with `isExactNotification: false`.
+  `@capacitor/local-notifications` 8.3+ defaults to exact alarms and opened the
+  "Alarms & reminders" settings screen on every foreground push on Android 12+.
+- Silent native-push registration now proceeds when OS notification permission
+  is already granted and the explainer was never answered (Android 12 and older,
+  restored installs). Previously the explainer stayed hidden, the subscribe
+  button stayed hidden, and the device token was never registered. An explicit
+  explainer rejection is still respected.
+
 ## 0.5.0 - 2026-11-27
 
 ### Breaking

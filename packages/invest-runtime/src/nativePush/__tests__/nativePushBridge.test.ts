@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NATIVE_PUSH_EXPLAINER_STATE_KEY } from "@global-torque/invest-runtime/native-push/core";
 
 type ListenerCallback = (payload: any) => void;
 
@@ -215,7 +216,9 @@ function resetMockState() {
   hoisted.subscribeDeviceMock.mockResolvedValue();
 }
 
-async function importBridgeWithFreshConfig() {
+async function importBridgeWithFreshConfig({
+  osPermissionAtLogin = "prompt",
+}: { osPermissionAtLogin?: "granted" | "prompt" } = {}) {
   vi.resetModules();
 
   const pinia = await import("pinia");
@@ -242,6 +245,10 @@ async function importBridgeWithFreshConfig() {
     bridge.uninstallNativePushBridge();
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
+  // Login triggers silent registration; keep it inert unless a test opts in.
+  hoisted.checkPermissionsMock.mockResolvedValue({
+    receive: osPermissionAtLogin,
+  });
   session.useSessionStore().updateSession({
     active: true,
     expires_at: "2026-12-31T00:00:00.000Z",
@@ -251,6 +258,9 @@ async function importBridgeWithFreshConfig() {
     },
   } as never);
   await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  hoisted.checkPermissionsMock.mockClear();
+  hoisted.checkPermissionsMock.mockResolvedValue({ receive: "granted" });
   return {
     bridge,
     runtimeAdapters,
@@ -443,6 +453,34 @@ describe("nativePushBridge", () => {
     );
   });
 
+  it("silently registers after login when OS permission is already granted", async () => {
+    const { bridge } = await importBridgeWithFreshConfig({
+      osPermissionAtLogin: "granted",
+    });
+
+    await vi.waitFor(() => {
+      expect(hoisted.subscribeDeviceMock).toHaveBeenCalledWith("native-token-1");
+    });
+    expect(hoisted.requestPermissionsMock).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(NATIVE_PUSH_EXPLAINER_STATE_KEY)).toBe(
+      "accepted",
+    );
+    await expect(bridge.shouldShowNativePushExplainer()).resolves.toBe(false);
+  });
+
+  it("keeps an explicit explainer rejection even when OS permission is granted", async () => {
+    window.localStorage.setItem(NATIVE_PUSH_EXPLAINER_STATE_KEY, "rejected");
+
+    await importBridgeWithFreshConfig({ osPermissionAtLogin: "granted" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(hoisted.getTokenMock).not.toHaveBeenCalled();
+    expect(hoisted.subscribeDeviceMock).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(NATIVE_PUSH_EXPLAINER_STATE_KEY)).toBe(
+      "rejected",
+    );
+  });
+
   it("shows the explainer again after a deferred dismissal", async () => {
     const { bridge, runtimeConfig } = await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);
@@ -516,6 +554,7 @@ describe("nativePushBridge", () => {
           body: "Wallet balance changed",
           channelId: "invest-pro-default",
           smallIcon: "push_notification_icon",
+          isExactNotification: false,
         },
       ],
     });
