@@ -89,6 +89,8 @@ their source behavior.
 - `./lifecycle` and `./chunk-error-handling`: reset registries and chunk
   recovery.
 
+`./native-push` exposes `NativePushRegistrationResult`, `NativePushEnrollmentState`, and `useNativePushEnrollmentState()`. Native enrollment runs only after the existing bridge installation supplies its authenticated `subscribeDevice` callback. The readonly enrollment state exposes availability, consent, OS permission, and linkage phase without exposing a token, account identifier, or raw error.
+
 ## Example
 
 ```ts
