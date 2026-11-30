@@ -212,7 +212,7 @@ const initials = computed(() => {
 
     [data-slot='avatar-image'] {
       border-radius: 0;
-      object-fit: fill;
+      object-fit: cover;
     }
 
     [data-slot='avatar-fallback'] { border-radius: calc(infinity * 1px); }
