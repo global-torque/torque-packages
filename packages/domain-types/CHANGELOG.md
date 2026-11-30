@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Widened Ory session identity and device metadata contracts for omitted,
+  optional, and explicit-null provider metadata without changing essential
+  session, identity, traits, or device identifier requirements.
 - Breaking offer response update: `IOffer.valuation`, `IOffer.amount_raised`,
   and `IOffer.target_raise` are exact decimal strings.
 - Breaking offer comment update: `IOfferComment` now carries its generic

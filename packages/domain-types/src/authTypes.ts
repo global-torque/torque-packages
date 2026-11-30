@@ -5,9 +5,9 @@ interface IAuthenticationMethods {
 
 interface IDevice {
   id: string;
-  ip_address: string;
-  user_agent: string;
-  location: string;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  location?: string | null;
 }
 
 interface IIdentityTraits {
@@ -38,10 +38,10 @@ interface IIdentity {
   schema_id: string;
   schema_url: string;
   state: string;
-  state_changed_at: string;
+  state_changed_at?: string;
   traits: IIdentityTraits;
-  verifiable_addresses: IIdentityVerifiableAddresses[];
-  recovery_addresses: IIdentityRecoveryAddresses[];
+  verifiable_addresses?: IIdentityVerifiableAddresses[];
+  recovery_addresses?: IIdentityRecoveryAddresses[];
 }
 
 export interface ISession {
