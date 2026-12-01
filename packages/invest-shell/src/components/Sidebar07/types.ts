@@ -20,6 +20,7 @@ export interface SidebarUser {
   email?: string;
   role?: string;
   avatarSrc?: string;
+  avatarLoading?: boolean;
   avatarText?: string;
   showPhotoAction?: boolean;
 }

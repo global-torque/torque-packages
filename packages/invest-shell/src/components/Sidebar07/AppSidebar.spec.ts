@@ -159,6 +159,22 @@ describe('Sidebar07/AppSidebar', () => {
     expect(wrapper.findAllComponents(AvatarImage).map(image => image.props('src'))).toEqual([avatarSrc, avatarSrc]);
   });
 
+  it('shows accessible loading account-avatar presentation', () => {
+    const wrapper = mount(AppSidebar, {
+      attachTo: document.body,
+      props: {
+        user: {
+          name: 'Investor',
+          avatarLoading: true,
+          avatarSrc: 'https://filer.example.test/auth/files/946906?size=small&v=0',
+          showPhotoAction: true,
+        },
+      },
+    });
+
+    expect(wrapper.get('[role="status"]').attributes('aria-label')).toBe('Loading account photo');
+  });
+
   it('renders the standard sections from typed props', () => {
     const wrapper = mount(AppSidebar, {
       attachTo: document.body,

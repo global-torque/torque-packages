@@ -50,7 +50,7 @@ the PWA logo.
 - `.`: root shell barrel.
 - `./components`: `Sidebar07` and its retained `VSidebarTrigger`, plus shell component exports and component-local composables, including
   `VFormContactUs`, `useContactUsSessionPrefill`, `ContactUsModel`, `ContactUsSubmit`, and
-  `ContactUsSessionPrefill`. `VDialogs` forwards the host command and identity
+  `ContactUsSessionPrefill`, and `HeaderAccountAvatar`. `HeaderAccountAvatar` lets a host supply an authoritative account-photo source and loading state to `VHeader` or `VHeaderPWA`; omitted props retain the host's existing account-photo rendering. `SidebarUser.avatarLoading` supplies the matching optional Sidebar07 presentation state. `VDialogs` forwards the host command and identity
   prefill to the shared contact dialog. The active form consumes legacy contact
   query parameters once, keeps subsequent typing local, and invalidates pending
   UI effects on close, unmount or identity replacement. Hosts own transport and

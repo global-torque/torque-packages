@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // @ts-nocheck
 import {
-  computed, defineAsyncComponent, PropType,
+  computed, defineAsyncComponent, getCurrentInstance, PropType,
 } from 'vue';
 import { Skeleton } from '@global-torque/ui-primitives/skeleton';
 import { navigateWithQueryParams } from '@global-torque/invest-runtime/navigation';
@@ -16,6 +16,7 @@ import { Button } from '@global-torque/ui-primitives/button';
 import type { MenuItem } from '../../navigation/types.ts';
 import { useBreakpoints } from '@global-torque/ui-kit/breakpoints';
 import { useHeaderUserState } from './useHeaderUserState.ts';
+import type { HeaderAccountAvatar } from './useHeaderUser.ts';
 
 const VHeaderProfileMobile = defineAsyncComponent({
   loader: () => import('./VHeaderProfileMobile.vue'),
@@ -25,6 +26,7 @@ const props = defineProps({
   // Header navigation menu (e.g. Explore, How It Works, etc.)
   menu: Array as PropType<MenuItem[]>,
   mobileMenu: Array as PropType<MenuItem[]>,
+  accountAvatar: Object as PropType<HeaderAccountAvatar>,
   path: {
     type: String,
     default: '',
@@ -61,6 +63,11 @@ const props = defineProps({
 
 const { isDesktopMD } = useBreakpoints();
 const { userLoggedIn, isUserLoading: isLoading } = useHeaderUserState();
+const hasAccountAvatar = (() => {
+  const vnodeProps = getCurrentInstance()?.vnode.props ?? {};
+  return Object.prototype.hasOwnProperty.call(vnodeProps, 'accountAvatar')
+    || Object.prototype.hasOwnProperty.call(vnodeProps, 'account-avatar');
+})();
 
 const isMobileSidebarOpen = defineModel<boolean>({ default: false });
 
@@ -281,6 +288,7 @@ const signUpHandler = () => {
       </div>
       <VHeaderProfileMobile
         v-else-if="userLoggedIn && !suppressAuthenticatedAccountControls"
+        v-bind="hasAccountAvatar ? { accountAvatar } : {}"
         :menu="mobileMenu"
         :is-mobile-pwa="false"
         @click="isMobileSidebarOpen = false"

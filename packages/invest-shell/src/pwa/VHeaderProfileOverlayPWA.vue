@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { computed, type Component } from 'vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@global-torque/ui-primitives/avatar';
+import { Skeleton } from '@global-torque/ui-primitives/skeleton';
 import { Button } from '@global-torque/ui-primitives/button';
 import { SettingsMenuIcon as GearIcon } from '@global-torque/invest-widgets/icons';
 import {
@@ -165,7 +166,17 @@ const onOverlayItemClick = (item: OverlayActionItem) => {
                 class="v-header-profile-pwa__overlay-avatar-btn"
                 aria-label="Change account photo"
               >
-                <Avatar class="v-header-profile-pwa__overlay-avatar size-8">
+                <Skeleton
+                  v-if="avatarLoading"
+                  class="v-header-profile-pwa__overlay-avatar size-8"
+                  aria-label="Loading account photo"
+                  aria-busy="true"
+                  role="status"
+                />
+                <Avatar
+                  v-else
+                  class="v-header-profile-pwa__overlay-avatar size-8"
+                >
                   <AvatarImage
                     :src="avatarSrc"
                     alt="avatar image"
@@ -176,6 +187,13 @@ const onOverlayItemClick = (item: OverlayActionItem) => {
                   Change account photo
                 </span>
               </a>
+              <Skeleton
+                v-else-if="avatarLoading"
+                class="v-header-profile-pwa__overlay-avatar size-8"
+                aria-label="Loading account photo"
+                aria-busy="true"
+                role="status"
+              />
               <Avatar
                 v-else
                 class="v-header-profile-pwa__overlay-avatar size-8"
