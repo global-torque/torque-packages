@@ -7,7 +7,7 @@ import {
   NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList,
 } from '@global-torque/ui-primitives/navigation-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@global-torque/ui-primitives/avatar';
-import { Skeleton } from '@global-torque/ui-primitives/skeleton';
+import { Spinner } from '@global-torque/ui-primitives/spinner';
 import NotificationsSidebarButton from '@global-torque/invest-widgets/notifications/VNotificationsSidebarButton.vue';
 import { LogoutMenuIcon as LogOutIcon } from '@global-torque/invest-widgets/icons/navigation';
 import type { MenuItem } from '../../navigation/types.ts';
@@ -69,13 +69,15 @@ const primaryProfileMenu = computed(() => props.menu || []);
     <NavigationMenuList class="flex-col items-stretch justify-start gap-0">
       <NavigationMenuItem>
         <div class="is--h6__title is--color-gray-60">
-            <Skeleton
+            <div
               v-if="isAccountAvatarLoading"
-              class="v-header-profile-mobile__avatar size-8"
+              class="v-header-profile-mobile__avatar size-8 grid place-items-center rounded-full bg-background"
               aria-label="Loading account photo"
               aria-busy="true"
               role="status"
-            />
+            >
+              <Spinner class="size-4 text-foreground" aria-hidden="true" />
+            </div>
             <Avatar
               v-else
               class="v-header-profile-mobile__avatar size-8">

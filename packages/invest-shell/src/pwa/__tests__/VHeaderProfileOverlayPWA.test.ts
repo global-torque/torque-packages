@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
-import { Skeleton } from '@global-torque/ui-primitives/skeleton';
 import VHeaderProfileOverlayPWA from '../VHeaderProfileOverlayPWA.vue';
 
 vi.mock('@global-torque/invest-widgets/icons/images/chevron-right.svg', () => ({
@@ -59,7 +58,7 @@ describe('VHeaderProfileOverlayPWA', () => {
   it('keeps the account photo action available while the replacement avatar loads', () => {
     const wrapper = mountOverlay({ avatarLoading: true });
 
-    expect(wrapper.findAllComponents(Skeleton)).toHaveLength(1);
+    expect(wrapper.get('[role="status"][aria-label="Loading account photo"]').attributes('aria-busy')).toBe('true');
     expect(wrapper.find('[data-slot="avatar"]').exists()).toBe(false);
     expect(wrapper.find('.v-header-profile-pwa__overlay-avatar-btn').exists()).toBe(true);
   });
