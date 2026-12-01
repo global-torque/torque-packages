@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  computed, onMounted, onUnmounted, toRef,
+  computed, getCurrentInstance, onMounted, onUnmounted, toRef,
 } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useProfilesStore } from '@global-torque/invest-runtime/profiles';
@@ -16,12 +16,13 @@ import {
 import VHeaderProfileOverlayPWA from './VHeaderProfileOverlayPWA.vue';
 import VHeaderProfileSwitchSidebarPWA from './VHeaderProfileSwitchSidebarPWA.vue';
 import { useProfileSwitchMenu } from '@global-torque/invest-widgets/profiles';
-import { useHeaderUser } from '../components/VHeader/useHeaderUser.ts';
+import { type HeaderAccountAvatar, useHeaderUser } from '../components/VHeader/useHeaderUser.ts';
 import { getProfileAvatarInitial } from '@global-torque/invest-core/profiles/avatarInitial';
 import VAvatarIdentity from '../components/VAvatarIdentity.vue';
 import { usePwaProfilePanels } from './usePwaProfilePanels.ts';
 
 const props = withDefaults(defineProps<{
+  accountAvatar?: HeaderAccountAvatar;
   interactive?: boolean;
 }>(), {
   interactive: true,
@@ -33,6 +34,17 @@ const dialogsStore = useDialogs();
 const isDialogLogoutOpen = toRef(dialogsStore, 'isDialogLogoutOpen');
 
 const { userEmail, userDisplayName, avatarSrc } = useHeaderUser();
+const hasAccountAvatar = (() => {
+  const vnodeProps = getCurrentInstance()?.vnode.props ?? {};
+  return Object.prototype.hasOwnProperty.call(vnodeProps, 'accountAvatar')
+    || Object.prototype.hasOwnProperty.call(vnodeProps, 'account-avatar');
+})();
+const resolvedAccountAvatarSrc = computed(() => (
+  hasAccountAvatar ? props.accountAvatar?.src : avatarSrc.value
+));
+const isAccountAvatarLoading = computed(() => (
+  hasAccountAvatar && props.accountAvatar?.loading === true
+));
 const { selectedProfileLabel } = useProfileSwitchMenu();
 const profileAvatarInitial = computed(() => getProfileAvatarInitial(selectedProfileLabel.value));
 const accountAvatarInitial = computed(() => getProfileAvatarInitial(
@@ -215,9 +227,9 @@ onUnmounted(() => {
       <VHeaderProfileOverlayPWA
         v-if="isProfileOverlayOpen"
         :email="userEmail"
-        :avatar-src="avatarSrc"
+        :avatar-src="resolvedAccountAvatarSrc"
         :avatar-initial="accountAvatarInitial"
-        :avatar-loading="false"
+        :avatar-loading="isAccountAvatarLoading"
         :account-details-href="accountDetailsPath"
         :mfa-href="mfaPath"
         :security-href="securityPath"

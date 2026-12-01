@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 - 2026-12-01
+
+- Uses the verified `@global-torque/sdk` 0.6.2 GitHub Release archive.
+
 ## 0.4.17 candidate
 
 - Reissued with the seven-package framework cohort; the offer read-contract

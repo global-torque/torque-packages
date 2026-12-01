@@ -55,6 +55,14 @@ describe('VHeaderProfileOverlayPWA', () => {
     expect(wrapper.find('[data-slot="avatar-fallback"]').text()).toBe('M');
   });
 
+  it('keeps the account photo action available while the replacement avatar loads', () => {
+    const wrapper = mountOverlay({ avatarLoading: true });
+
+    expect(wrapper.get('[role="status"][aria-label="Loading account photo"]').attributes('aria-busy')).toBe('true');
+    expect(wrapper.find('[data-slot="avatar"]').exists()).toBe(false);
+    expect(wrapper.find('.v-header-profile-pwa__overlay-avatar-btn').exists()).toBe(true);
+  });
+
   it('renders grouped menu items in the expected order', () => {
     const wrapper = mountOverlay();
     const labels = wrapper.findAll('.v-header-profile-pwa__overlay-item-label').map((item) => item.text());

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.3 - 2026-12-01
+
+- Expose the optional `background` user-refresh field through `RuntimeProfileRepositoryStore.getUser`, matching the feature repository and restoring typed host consumption.
+
+## 0.5.1 - 2026-12-01
+
+### Changed
+
+- Native push enrollment preserves explicit consent, `alarm: false`, bundled
+  notification suppression, current-session cleanup, and truthful setup or
+  subscription failures while passing parsed notifications to the existing
+  adapter contract.
+- Uses the verified `@global-torque/sdk` 0.6.2 GitHub Release archive for the
+  existing WebSocket transport.
+
 ## 0.5.0 - 2026-11-27
 
 ### Breaking
@@ -23,6 +38,10 @@
 
 ## 0.4.17 candidate
 
+- Android foreground push display now rechecks local notification permission,
+  uses non-exact immediate notifications, and ignores stale receipts after
+  logout or reinstall.
+- Native push enrollment now stays inert without its configured authenticated subscription callback, distinguishes setup and subscription failures from OS permission denial, and exposes readonly linkage state for host retry presentation.
 - `usePwaTelemetry` now supports lifecycle-only options for update, offline, and
   service-worker telemetry. Install telemetry still requires the complete install
   option group.

@@ -1,26 +1,27 @@
 <script setup lang="ts">
 import { useInvestApplicationContext } from '@global-torque/invest-runtime/application-context';
-import { computed, PropType } from 'vue';
+import { computed, getCurrentInstance } from 'vue';
 import { useDialogs } from '@global-torque/invest-runtime/dialogs';
 import { storeToRefs } from 'pinia';
 import {
   NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList,
 } from '@global-torque/ui-primitives/navigation-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@global-torque/ui-primitives/avatar';
+import { Spinner } from '@global-torque/ui-primitives/spinner';
 import NotificationsSidebarButton from '@global-torque/invest-widgets/notifications/VNotificationsSidebarButton.vue';
 import { LogoutMenuIcon as LogOutIcon } from '@global-torque/invest-widgets/icons/navigation';
 import type { MenuItem } from '../../navigation/types.ts';
-import { useHeaderUser } from './useHeaderUser.ts';
+import { type HeaderAccountAvatar, useHeaderUser } from './useHeaderUser.ts';
 import { UserIcon } from '@lucide/vue';
 
 const isStaticSite = String(useInvestApplicationContext().appConfig.isStaticSite ?? '') ?? '';
 
-const props = defineProps({
-  menu: Array as PropType<MenuItem[]>,
-  isMobilePwa: {
-    type: Boolean,
-    default: false,
-  },
+const props = withDefaults(defineProps<{
+  accountAvatar?: HeaderAccountAvatar;
+  isMobilePwa?: boolean;
+  menu?: MenuItem[];
+}>(), {
+  isMobilePwa: false,
 });
 
 const emit = defineEmits(['click']);
@@ -29,6 +30,17 @@ const useDialogsStore = useDialogs();
 const { isDialogLogoutOpen } = storeToRefs(useDialogsStore as any) as any;
 
 const { userEmail, avatarSrc } = useHeaderUser();
+const hasAccountAvatar = (() => {
+  const vnodeProps = getCurrentInstance()?.vnode.props ?? {};
+  return Object.prototype.hasOwnProperty.call(vnodeProps, 'accountAvatar')
+    || Object.prototype.hasOwnProperty.call(vnodeProps, 'account-avatar');
+})();
+const resolvedAvatarSrc = computed(() => (
+  hasAccountAvatar ? props.accountAvatar?.src : avatarSrc.value
+));
+const isAccountAvatarLoading = computed(() => (
+  hasAccountAvatar && props.accountAvatar?.loading === true
+));
 
 const onClick = () => {
   emit('click');
@@ -57,11 +69,21 @@ const primaryProfileMenu = computed(() => props.menu || []);
     <NavigationMenuList class="flex-col items-stretch justify-start gap-0">
       <NavigationMenuItem>
         <div class="is--h6__title is--color-gray-60">
-          <Avatar
-            class="v-header-profile-mobile__avatar size-8">
-            <AvatarImage
-              v-if="avatarSrc"
-              :src="avatarSrc"
+            <div
+              v-if="isAccountAvatarLoading"
+              class="v-header-profile-mobile__avatar size-8 grid place-items-center rounded-full bg-background"
+              aria-label="Loading account photo"
+              aria-busy="true"
+              role="status"
+            >
+              <Spinner class="size-4 text-foreground" aria-hidden="true" />
+            </div>
+            <Avatar
+              v-else
+              class="v-header-profile-mobile__avatar size-8">
+              <AvatarImage
+                v-if="resolvedAvatarSrc"
+                :src="resolvedAvatarSrc"
               alt="avatar image"
             />
             <AvatarFallback><UserIcon /></AvatarFallback>

@@ -174,6 +174,31 @@ describe('VHeaderProfilePWA', () => {
     expect(wrapper.find('.v-header-profile-pwa__overlay').attributes('data-avatar-loading')).toBe('false');
   });
 
+  it('forwards explicit account-avatar loading presentation to the overlay', async () => {
+    const wrapper = mount(VHeaderProfilePWA, {
+      props: {
+        accountAvatar: { loading: true },
+      },
+      global: {
+        stubs: {
+          VHeaderProfileOverlayPWA: defineComponent({
+            name: 'VHeaderProfileOverlayPWA',
+            props: {
+              avatarLoading: {
+                type: Boolean,
+                default: false,
+              },
+            },
+            template: '<div class="v-header-profile-pwa__overlay" :data-avatar-loading="String(avatarLoading)" />',
+          }),
+        },
+      },
+    });
+
+    await wrapper.find('.v-header-profile-pwa__avatar-btn').trigger('click');
+    expect(wrapper.find('.v-header-profile-pwa__overlay').attributes('data-avatar-loading')).toBe('true');
+  });
+
   it('opens profile overlay on profile identity click', async () => {
     const wrapper = mount(VHeaderProfilePWA, {
       global: {

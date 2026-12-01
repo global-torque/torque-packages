@@ -9,7 +9,9 @@ been retired; shell code is owned and tested here.
 
 ## Dependency contract
 
-The shell declares its four internal framework dependencies at the exact matching `0.5.0` version. Full-SHA GitHub subdirectory consumers resolve those dependencies from the registry, while this repository enables `linkWorkspacePackages` so local development continues to link matching workspace packages. The shell source manifest therefore does not rely on the `workspace:*` protocol.
+The shell declares its four internal framework dependencies at the exact matching `0.5.4` version. Full-SHA GitHub subdirectory consumers resolve those dependencies from the registry, while this repository enables `linkWorkspacePackages` so local development continues to link matching workspace packages. The shell source manifest therefore does not rely on the `workspace:*` protocol.
+
+Account-avatar loading props render a centered shared Spinner on the background surface, using the foreground color. Hosts retain ownership of upload, notification, image-readiness, and error state. Omitted loading props preserve normal avatar presentation.
 
 ## Ownership
 
@@ -50,7 +52,7 @@ the PWA logo.
 - `.`: root shell barrel.
 - `./components`: `Sidebar07` and its retained `VSidebarTrigger`, plus shell component exports and component-local composables, including
   `VFormContactUs`, `useContactUsSessionPrefill`, `ContactUsModel`, `ContactUsSubmit`, and
-  `ContactUsSessionPrefill`. `VDialogs` forwards the host command and identity
+  `ContactUsSessionPrefill`, and `HeaderAccountAvatar`. `HeaderAccountAvatar` lets a host supply an authoritative account-photo source and loading state to `VHeader` or `VHeaderPWA`; omitted props retain the host's existing account-photo rendering. `SidebarUser.avatarLoading` supplies the matching optional Sidebar07 presentation state. `VDialogs` forwards the host command and identity
   prefill to the shared contact dialog. The active form consumes legacy contact
   query parameters once, keeps subsequent typing local, and invalidates pending
   UI effects on close, unmount or identity replacement. Hosts own transport and

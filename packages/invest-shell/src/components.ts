@@ -2,6 +2,7 @@ import VHeader from './components/VHeader/VHeader.vue';
 export { VHeader };
 import { useHeaderUser } from './components/VHeader/useHeaderUser.ts';
 export { useHeaderUser };
+export type { HeaderAccountAvatar } from './components/VHeader/useHeaderUser.ts';
 import VLayoutForm from './components/VLayoutForm.vue';
 export { VLayoutForm };
 import VPageTopInfoAndTabs from './components/VPageTopInfoAndTabs.vue';

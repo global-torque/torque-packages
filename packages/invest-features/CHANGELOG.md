@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 - 2026-12-01
+
+- Add an optional background user refresh so avatar confirmation does not replace unrelated page content with loading skeletons.
+
 ## 0.5.0 - 2026-11-27
 
 ### Breaking

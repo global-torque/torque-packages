@@ -14,6 +14,7 @@ import {
   useSidebar,
 } from '@global-torque/ui-primitives/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@global-torque/ui-primitives/avatar';
+import { Spinner } from '@global-torque/ui-primitives/spinner';
 import { computed } from 'vue';
 import type { SidebarUser, SidebarUserAction } from '../types';
 import { UserIcon } from '@lucide/vue';
@@ -89,7 +90,17 @@ const initials = computed(() => {
             class="nav-user__trigger group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:py-0! group-data-[collapsible=icon]:px-[0px]!"
             type="button"
           >
+            <div
+              v-if="user.avatarLoading"
+              class="nav-user__avatar nav-user__avatar--loading size-8"
+              aria-label="Loading account photo"
+              aria-busy="true"
+              role="status"
+            >
+              <Spinner class="size-4 text-foreground" aria-hidden="true" />
+            </div>
             <Avatar
+              v-else
               class="nav-user__avatar size-8"
             >
               <AvatarImage
@@ -126,7 +137,17 @@ const initials = computed(() => {
           :side-offset="dropdownSideOffset"
         >
           <div class="nav-user__head">
+            <div
+              v-if="user.avatarLoading"
+              class="nav-user__avatar nav-user__avatar--loading size-8"
+              aria-label="Loading account photo"
+              aria-busy="true"
+              role="status"
+            >
+              <Spinner class="size-4 text-foreground" aria-hidden="true" />
+            </div>
             <Avatar
+              v-else
               class="nav-user__avatar size-8"
             >
               <AvatarImage
@@ -210,9 +231,13 @@ const initials = computed(() => {
     font-weight: 500;
     box-shadow: none;
 
+    &--loading {
+      background: var(--background);
+    }
+
     [data-slot='avatar-image'] {
       border-radius: 0;
-      object-fit: fill;
+      object-fit: cover;
     }
 
     [data-slot='avatar-fallback'] { border-radius: calc(infinity * 1px); }

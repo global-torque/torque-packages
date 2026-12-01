@@ -42,9 +42,9 @@ export const resetAllProfileData = (options: { clearPrivatePwa?: boolean } = {})
  * Logout and invalid-session flows must continue to use resetAllData().
  */
 export const resetDataForIdentityChange = async () => {
+  void Promise.resolve(cleanupNativePushBridgeOnLogout()).catch(() => undefined);
   const { auth, profiles, repositories } = getInvestRuntimeAdapters();
 
-  await cleanupNativePushBridgeOnLogout();
   profiles?.resetSelectedProfile();
   profiles?.resetAccountData?.();
   auth?.resetAll?.();
@@ -55,9 +55,9 @@ export const resetDataForIdentityChange = async () => {
 };
 
 export const resetAllData = async () => {
+  void Promise.resolve(cleanupNativePushBridgeOnLogout()).catch(() => undefined);
   const { auth, profiles, repositories } = getInvestRuntimeAdapters();
 
-  await cleanupNativePushBridgeOnLogout();
   clearAllCookies();
   useSessionStore().resetAll();
   // Reset selectedUserProfileId ref to 0 so the auto-select watcher fires

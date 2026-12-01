@@ -26,6 +26,8 @@ This package owns DTOs, status constants, request/response shapes, and data-shap
 - `authConstants`: Ory self-service API endpoint path constants and AAL2 query contract.
 - `authTypes`: Ory session, flow, logout, native auth, schema, and error DTOs;
   identity traits allow flat `first_name`/`last_name` and optional nested `name`.
+  Ory identity address arrays and state-change metadata are optional, and device
+  metadata can be omitted or explicitly null.
 - `blogTypes`: public invest content metadata contracts and reviewed content-link slug constants.
 - `distributionsTypes`: distribution response and formatted distribution contracts.
 - `esignTypes`: e-signature request/response contracts.

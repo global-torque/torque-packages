@@ -62,6 +62,39 @@ describe('profiles repository user refresh', () => {
     expect(repository.getUserState.data?.image_link_id).toBe(88);
   });
 
+  it('refreshes an existing user in the background without replacing visible page content with loading UI', async () => {
+    apiClient.get.mockResolvedValueOnce(response(42));
+    const repository = useRepositoryProfiles();
+    await repository.getUser();
+    let finish!: (value: ReturnType<typeof response>) => void;
+    apiClient.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+
+    const refresh = repository.getUser({
+      authoritative: true,
+      background: true,
+      preserveDataOnError: true,
+    });
+
+    expect(repository.getUserState.loading).toBe(false);
+    expect(repository.getUserState.data?.image_link_id).toBe(42);
+    finish(response(88));
+    await refresh;
+    expect(repository.getUserState.data?.image_link_id).toBe(88);
+    expect(repository.getUserState.loading).toBe(false);
+  });
+
+  it('still shows initial loading when a background read has no existing user', async () => {
+    let finish!: (value: ReturnType<typeof response>) => void;
+    apiClient.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const repository = useRepositoryProfiles();
+    const refresh = repository.getUser({ background: true });
+
+    expect(repository.getUserState.loading).toBe(true);
+    finish(response(42));
+    await refresh;
+    expect(repository.getUserState.loading).toBe(false);
+  });
+
   it('preserves the visible user when an authoritative refresh fails', async () => {
     apiClient.get.mockResolvedValueOnce(response(42));
     const repository = useRepositoryProfiles();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useInvestApplicationContext } from '@global-torque/invest-runtime/application-context';
 import {
-  computed, defineAsyncComponent, hydrateOnVisible, onMounted, PropType, ref, type Component,
+  computed, defineAsyncComponent, getCurrentInstance, hydrateOnVisible, onMounted, PropType, ref, type Component,
 } from 'vue';
 import { storeToRefs } from 'pinia';
 import { Skeleton } from '@global-torque/ui-primitives/skeleton';
@@ -31,6 +31,7 @@ import VLogo from '../components/VLogo.vue';
 import { Button } from '@global-torque/ui-primitives/button';
 import VSidebarTrigger from '../components/Sidebar07/components/VSidebarTrigger.vue';
 import { useHeaderUserState } from './useHeaderUserState.ts';
+import type { HeaderAccountAvatar } from '../components/VHeader/useHeaderUser.ts';
 
 type MenuItem = {
   name?: string;
@@ -54,6 +55,7 @@ const VHeaderProfileMobile = defineAsyncComponent({
 });
 const props = defineProps({
   profileMenu: Array as PropType<MenuItem[]>,
+  accountAvatar: Object as PropType<HeaderAccountAvatar>,
   path: {
     type: String,
     default: '',
@@ -97,6 +99,11 @@ const props = defineProps({
 });
 
 const isMobileAppShell = true;
+const hasAccountAvatar = (() => {
+  const vnodeProps = getCurrentInstance()?.vnode.props ?? {};
+  return Object.prototype.hasOwnProperty.call(vnodeProps, 'accountAvatar')
+    || Object.prototype.hasOwnProperty.call(vnodeProps, 'account-avatar');
+})();
 const USER_MENU_QUERY_KEY = 'fromUserMenu';
 const USER_MENU_QUERY_VALUE = '1';
 const USER_MENU_FROM_QUERY_KEY = 'menuFrom';
@@ -371,6 +378,7 @@ const headerComponent = computed(() => (
         />
         <VHeaderProfilePWA
           v-else-if="userLoggedIn && !suppressAuthenticatedAccountControls"
+          v-bind="hasAccountAvatar ? { accountAvatar } : {}"
           :interactive="false"
         />
       </VSidebarTrigger>
@@ -381,6 +389,7 @@ const headerComponent = computed(() => (
       />
       <VHeaderProfilePWA
         v-else-if="userLoggedIn && !suppressAuthenticatedAccountControls"
+        v-bind="hasAccountAvatar ? { accountAvatar } : {}"
       />
       <VLogo
         v-else
@@ -392,6 +401,7 @@ const headerComponent = computed(() => (
     </template>
     <VHeaderProfilePWA
       v-if="userLoggedIn && !suppressAuthenticatedAccountControls && showPwaBackButton && isFromUserMenu && !isOfferDetailsPage"
+      v-bind="hasAccountAvatar ? { accountAvatar } : {}"
       class="v-header-invest__pwa-profile-listener"
       aria-hidden="true"
     />
@@ -454,6 +464,7 @@ const headerComponent = computed(() => (
     >
       <VHeaderProfileMobile
         v-if="userLoggedIn && !suppressAuthenticatedAccountControls"
+        v-bind="hasAccountAvatar ? { accountAvatar } : {}"
         :menu="profileMenu"
         :is-mobile-pwa="true"
         @click="isMobileSidebarOpen = false"

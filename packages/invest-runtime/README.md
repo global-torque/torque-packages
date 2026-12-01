@@ -76,6 +76,8 @@ their source behavior.
 - `.` and `./install`: runtime install APIs.
 - `./adapters`: compatibility adapter registration for repositories, profile
   stores, analytics, notifications, and SEO hooks.
+
+`RuntimeProfileRepositoryStore.getUser` accepts optional `background: true` for profile refreshes that keep existing user content visible without enabling shared loading. The feature repository retains normal loading when no user data exists.
 - `./api-client-hooks`: API-client offline/analytics hook installer.
 - `./pwa`, `./pwa/*`: PWA policy, offline persistence, detector, registration
   bridge, and composables. `usePwaInstallPrompt` is opt-in, and the shared shell
@@ -110,6 +112,8 @@ fields before WebSocket routing. Feature adapters retain their field validation
 because native push normalization does not establish that canonical-share
 contract. Reconnect, focus, visibility, timers, and write success do not trigger
 business-data reads from this runtime.
+
+`./native-push` exposes `NativePushRegistrationResult`, `NativePushEnrollmentState`, and `useNativePushEnrollmentState()`. Native enrollment runs only after the existing bridge installation supplies its authenticated `subscribeDevice` callback. The readonly enrollment state exposes availability, consent, OS permission, and linkage phase without exposing a token, account identifier, or raw error.
 
 ## Example
 

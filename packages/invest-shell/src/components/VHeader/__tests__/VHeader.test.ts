@@ -50,7 +50,8 @@ vi.mock('../../VHeaderBar/VHeaderAuthorized.vue', () => ({
 vi.mock('../VHeaderProfileMobile.vue', () => ({
   default: {
     name: 'VHeaderProfileMobile',
-    template: '<div data-testid="profile-mobile" />',
+    props: ['accountAvatar'],
+    template: '<div data-testid="profile-mobile" :data-avatar-loading="String(accountAvatar?.loading)" />',
   },
 }));
 
@@ -70,7 +71,10 @@ const mountHeader = (layout = '', extraProps: Record<string, unknown> = {}) => m
       VHeaderProfile: {
         template: '<div data-testid="profile-menu" />',
       },
-      VHeaderProfileMobile: true,
+      VHeaderProfileMobile: {
+        props: ['accountAvatar'],
+        template: '<div data-testid="profile-mobile" :data-avatar-loading="String(accountAvatar?.loading)" />',
+      },
     },
   },
 });
@@ -112,6 +116,15 @@ describe('VHeader (web)', () => {
     expect(wrapper.find('[data-testid="authorized-header"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="profile-menu"]').exists()).toBe(true);
     expect(wrapper.find('.v-header-invest__pwa-logout').exists()).toBe(false);
+  });
+
+  it('forwards explicit account-avatar presentation to the mobile account-photo consumer', () => {
+    userLoggedIn.value = true;
+    const wrapper = mountHeader('', {
+      accountAvatar: { loading: true },
+    });
+
+    expect(wrapper.get('[data-testid="profile-mobile"]').attributes('data-avatar-loading')).toBe('true');
   });
 
   it('suppresses every authenticated account control for an invitation mismatch', () => {

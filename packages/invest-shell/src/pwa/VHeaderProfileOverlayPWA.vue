@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { computed, type Component } from 'vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@global-torque/ui-primitives/avatar';
+import { Spinner } from '@global-torque/ui-primitives/spinner';
 import { Button } from '@global-torque/ui-primitives/button';
 import { SettingsMenuIcon as GearIcon } from '@global-torque/invest-widgets/icons';
 import {
@@ -165,7 +166,19 @@ const onOverlayItemClick = (item: OverlayActionItem) => {
                 class="v-header-profile-pwa__overlay-avatar-btn"
                 aria-label="Change account photo"
               >
-                <Avatar class="v-header-profile-pwa__overlay-avatar size-8">
+                <div
+                  v-if="avatarLoading"
+                  class="v-header-profile-pwa__overlay-avatar size-8 grid place-items-center rounded-full bg-background"
+                  aria-label="Loading account photo"
+                  aria-busy="true"
+                  role="status"
+                >
+                  <Spinner class="size-4 text-foreground" aria-hidden="true" />
+                </div>
+                <Avatar
+                  v-else
+                  class="v-header-profile-pwa__overlay-avatar size-8"
+                >
                   <AvatarImage
                     :src="avatarSrc"
                     alt="avatar image"
@@ -176,6 +189,15 @@ const onOverlayItemClick = (item: OverlayActionItem) => {
                   Change account photo
                 </span>
               </a>
+              <div
+                v-else-if="avatarLoading"
+                class="v-header-profile-pwa__overlay-avatar size-8 grid place-items-center rounded-full bg-background"
+                aria-label="Loading account photo"
+                aria-busy="true"
+                role="status"
+              >
+                <Spinner class="size-4 text-foreground" aria-hidden="true" />
+              </div>
               <Avatar
                 v-else
                 class="v-header-profile-pwa__overlay-avatar size-8"

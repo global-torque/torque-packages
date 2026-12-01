@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.4 - 2026-12-01
+
+- Replace pending account-avatar skeletons with centered foreground spinners on background surfaces in the sidebar, mobile account menu, and PWA account overlay. Preserve avatar sizes, host-controlled loading, menu actions, and normal avatar rendering.
+
+## 0.5.2 - 2026-12-01
+
+- `SidebarUser.avatarLoading` and the exported `HeaderAccountAvatar` let hosts display an existing-size account-photo skeleton while a replacement image becomes ready.
+
+## 0.5.1 - 2026-12-01
+
+- Sidebar07 user avatar images use `object-fit: cover` to retain their
+  proportions.
+
 ## 0.4.17 candidate
 
 - `VPwaStatusStack` now renders update and offline status surfaces without

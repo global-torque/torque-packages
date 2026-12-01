@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1 - 2026-12-01
+
+### Changed
+
+- Reissues the seven-package cohort with optional Ory metadata contracts, exact
+  offer-decimal fixtures, and proportion-preserving Sidebar07 avatar images.
+- Native push retains explicit consent, `alarm: false`, bundled-push
+  suppression, current-session cleanup, truthful enrollment failures, and
+  parsed `INotification` hydration through the existing notification adapter.
+- `invest-data` and `invest-runtime` require the verified
+  `@global-torque/sdk` 0.6.2 GitHub Release transport archive.
+
 ## 0.5.0 - 2026-11-27
 
 ### Breaking

@@ -19,10 +19,32 @@ import {
 const sessionResetAll = vi.fn();
 const clearPrivatePwaData = vi.fn();
 const cleanupNativePush = vi.fn();
+const sessionStore = {
+  resetAll: sessionResetAll,
+};
+const cookies = {
+  getAll: vi.fn(),
+  remove: vi.fn(),
+};
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((nextResolve, nextReject) => {
+    resolve = nextResolve;
+    reject = nextReject;
+  });
+
+  return { promise, reject, resolve };
+}
 
 vi.mock('../session/store/useSession.ts', () => ({
   cookiesOptions: () => ({ path: '/', secure: true, sameSite: 'lax' }),
-  useSessionStore: () => ({ resetAll: sessionResetAll }),
+  useSessionStore: () => sessionStore,
+}));
+
+vi.mock('@vueuse/integrations/useCookies', () => ({
+  useCookies: () => cookies,
 }));
 
 vi.mock('../pwa/pwaOfflineStore.ts', () => ({
@@ -49,6 +71,7 @@ describe('resetAllData', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    cookies.getAll.mockReturnValue({ session: 'browser-session' });
     resetInvestRuntimeAdaptersForTests();
     clearDomainLifecycleHandlersForTests();
     configureInvestRuntimeAdapters({
@@ -98,6 +121,10 @@ describe('resetAllData', () => {
     await resetAllData();
 
     expect(cleanupNativePush).toHaveBeenCalledTimes(1);
+    expect(cookies.remove).toHaveBeenCalledWith(
+      'session',
+      expect.objectContaining({ secure: true }),
+    );
     expect(sessionResetAll).toHaveBeenCalledTimes(1);
     expect(resetSelectedProfile).toHaveBeenCalledTimes(1);
     expect(resetAccountData).toHaveBeenCalledTimes(1);
@@ -108,6 +135,20 @@ describe('resetAllData', () => {
     expect(resetProfileRepositories).toHaveBeenCalledTimes(1);
     expect(resetFullRepositories).toHaveBeenCalledTimes(1);
     expect(clearPrivatePwaData).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not delay a full reset for pending native push cleanup', async () => {
+    const cleanup = createDeferred<void>();
+    const fullTarget = vi.fn();
+    cleanupNativePush.mockReturnValueOnce(cleanup.promise);
+    registerFullResetTarget('test-full', fullTarget);
+
+    await resetAllData();
+
+    expect(sessionResetAll).toHaveBeenCalledTimes(1);
+    expect(fullTarget).toHaveBeenCalledTimes(1);
+    cleanup.resolve();
+    await cleanup.promise;
   });
 
   it('clears previous-identity data without clearing the replacement session', async () => {
@@ -126,5 +167,18 @@ describe('resetAllData', () => {
     expect(resetProfileRepositories).toHaveBeenCalledTimes(1);
     expect(resetFullRepositories).toHaveBeenCalledTimes(1);
     expect(clearPrivatePwaData).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fail either reset path when detached native push cleanup rejects', async () => {
+    cleanupNativePush
+      .mockRejectedValueOnce(new Error('native cleanup failed'))
+      .mockRejectedValueOnce(new Error('native cleanup failed'));
+
+    await expect(resetAllData()).resolves.toBeUndefined();
+    await expect(resetDataForIdentityChange()).resolves.toBeUndefined();
+
+    expect(sessionResetAll).toHaveBeenCalledTimes(1);
+    expect(resetSelectedProfile).toHaveBeenCalledTimes(2);
+    expect(resetAccountData).toHaveBeenCalledTimes(2);
   });
 });

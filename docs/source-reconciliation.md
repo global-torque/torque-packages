@@ -1,10 +1,10 @@
 # Source and release reconciliation
 
-The `0.5.0` candidate reissues all seven packages for the parsed-notification
+The `0.5.1` candidate reissues all seven packages for the parsed-notification
 adapter contract. `RuntimeNotificationsAdapter.updateNotificationsData` and
 feature notification adapters now receive parsed `INotification` objects rather
 than raw transport strings. `invest-data` and `invest-runtime` use the published
-`@global-torque/sdk` 0.6.1 GitHub Release archive for the WebSocket transport.
+`@global-torque/sdk` 0.6.2 GitHub Release archive for the WebSocket transport.
 This is a GitHub bridge candidate. It creates GitHub Release assets and
 attestations after the release checks pass. It does not publish npm packages,
 UI packages, or applications.
@@ -45,7 +45,7 @@ digest used by the consumer parity gate, plus the absent-token fallback case.
 These archives are external inputs; the framework repository never republishes
 them.
 
-Historical 0.4.17 candidate instructions (not a new 0.5.0 release gate):
+Historical 0.4.17 candidate instructions (not a new 0.5.1 release gate):
 
 Before tagging 0.4.17, verify the Sidebar07 changes in an isolated consumer
 using the packed candidate archives. Check rendered colors and contrast in
@@ -163,8 +163,8 @@ source commit `7d86d208e32967f177f881ae7ad78d382ca3534f` completed its GitHub
 Release but was superseded before npm rollout when the redemption list contract
 changed; `npmPublished` is false and its tag, release bytes, and attestations
 are never moved, reused, or repacked. Candidate `0.4.16` is an immutable
-GitHub release and is not rewritten. Candidate `0.5.0` is the new GitHub bridge
+GitHub release and is not rewritten. Candidate `0.5.1` is the new GitHub bridge
 release identity; its active candidate and package matrix are finalized when the
-candidate commit receives `framework-v0.5.0`. The `sourceRevision` fields retain upstream
+candidate commit receives `framework-v0.5.1`. The `sourceRevision` fields retain upstream
 provenance for the transferred source and are not rewritten as release tags
 are created.

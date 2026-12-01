@@ -187,11 +187,12 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
 
   const getUser = async (options: {
     authoritative?: boolean;
+    background?: boolean;
     preserveDataOnError?: boolean;
   } = {}) => {
     const requestId = ++currentUserRequestId;
     const previousData = getUserState.value.data;
-    getUserState.value.loading = true;
+    if (!options.background || !previousData) getUserState.value.loading = true;
     getUserState.value.error = null;
     try {
       const response = await apiClient.get<IUser>('/auth/user', options.authoritative ? {

@@ -7,6 +7,11 @@ import { useSessionStore } from '@global-torque/invest-runtime/session';
 import { getRequiredInvestRuntimeAdapter } from '@global-torque/invest-runtime/adapters';
 import { useFilerModel } from '@global-torque/invest-runtime/filer';
 
+export interface HeaderAccountAvatar {
+  src?: string;
+  loading: boolean;
+}
+
 export function useHeaderUser() {
   const sessionStore = useSessionStore();
   const { userSessionTraits } = storeToRefs(sessionStore as any) as any;
