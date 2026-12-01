@@ -45,6 +45,10 @@ Session refresh displays the active session email as read-only text and confirms
 Widget exports in `./accreditation`, `./kyc`, `./notifications`, `./profiles`,
 and `./wallet` come from `@global-torque/invest-widgets`.
 
+## Profile refresh loading
+
+`useRepositoryProfiles().getUser({ background: true })` refreshes an already loaded user without raising the shared page-loading flag. Initial loads still raise it. This option leaves authoritative reads, error handling, and stale-request protection unchanged. Avatar workflows use their own loading state while confirming the new image reference.
+
 ## Runtime notification contract
 
 `updateNotificationsData` receives a parsed `INotification` from the runtime,
