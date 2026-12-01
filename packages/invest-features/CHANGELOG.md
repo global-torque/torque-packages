@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Update markdown-it to 15.0.3, uuid to 14.0.3, matching framework dependencies, and development tooling. Public APIs are unchanged.
+
 ## 0.5.2 - 2026-12-01
 
 - Add an optional background user refresh so avatar confirmation does not replace unrelated page content with loading skeletons.

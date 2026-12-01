@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Update markdown-it to 15.0.3 and the matching domain-types dependency to 0.5.5. Public APIs are unchanged.
+
 ## 0.4.17 candidate
 
 - Reissued with the seven-package framework cohort; the offer contract update is

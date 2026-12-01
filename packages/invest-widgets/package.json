@@ -1,7 +1,7 @@
 {
   "name": "@global-torque/invest-widgets",
   "private": false,
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Provider-driven reusable investment widgets and chart surfaces.",
   "license": "MIT",
   "engines": { "node": ">=24.21.0" },
@@ -59,14 +59,14 @@
   },
   "devDependencies": {
     "@types/node": "^24.13.5",
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue": "^6.0.11",
     "@vue/test-utils": "^2.5.1",
     "happy-dom": "^21.0.4",
     "typescript": "^6.0.2",
     "vite": "^8.3.3",
     "vite-svg-loader": "^5.1.0",
     "vitest": "catalog:",
-    "vue-tsc": "^3.3.6"
+    "vue-tsc": "^3.3.14"
   },
   "peerDependencies": {
     "reka-ui": "^2.10.1",

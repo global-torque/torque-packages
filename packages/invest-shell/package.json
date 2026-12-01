@@ -1,7 +1,7 @@
 {
   "name": "@global-torque/invest-shell",
   "private": false,
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Investment application shell components, navigation, runtime facades, and styles.",
   "license": "MIT",
   "engines": { "node": ">=24.21.0" },
@@ -28,16 +28,16 @@
     "@global-torque/ui-primitives": "https://github.com/global-torque/vue-ui/releases/download/ui-primitives-v0.2.0/global-torque-ui-primitives-0.2.0.tgz",
     "@lucide/vue": "^1.46.0",
     "@vueuse/core": "^15.0.0",
-    "@global-torque/domain-types": "0.5.4",
-    "@global-torque/invest-core": "0.5.4",
-    "@global-torque/invest-runtime": "0.5.4",
-    "@global-torque/invest-widgets": "0.5.4",
+    "@global-torque/domain-types": "0.5.5",
+    "@global-torque/invest-core": "0.5.5",
+    "@global-torque/invest-runtime": "0.5.5",
+    "@global-torque/invest-widgets": "0.5.5",
     "vue-sonner": "^2.0.9"
   },
   "devDependencies": {
     "@global-torque/design-tokens": "https://github.com/global-torque/design-tokens/releases/download/v0.5.0/global-torque-design-tokens-0.5.0.tgz",
-    "@vue/server-renderer": "3.5.44",
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vue/server-renderer": "3.5.46",
+    "@vitejs/plugin-vue": "^6.0.11",
     "@vue/test-utils": "^2.5.1",
     "ajv": "^8.20.0",
     "typescript": "^6.0.2",
@@ -46,7 +46,7 @@
     "vitest": "catalog:",
     "pinia": "3.0.4",
     "sass": "^1.101.0",
-    "vue": "3.5.44",
+    "vue": "3.5.46",
     "vue-router": "^5.1.0"
   },
   "peerDependencies": {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Reissue with the dependency-maintenance cohort and updated development Vue/Vite/test tooling. Widget source and public APIs are unchanged.
+
 ## Unreleased
 
 - `VCommentThread` now renders the shared generic offer-comment `author`

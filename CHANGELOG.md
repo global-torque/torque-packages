@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Accept the compatible dependency updates from PRs #33, #34, #35, #37, #38, #42, #43, and #44. The final lockfile resolves Happy DOM 21.0.4, re2js 2.10.0, undici 8.14.0, Vite 8.4.0, markdown-it 15.0.3, glob 13.0.7, source-map-js 1.3.0, and brace-expansion 5.1.2.
+- Update the development Vue/compiler/renderer cohort to 3.5.46, plugin-vue to 6.0.11, vue-tsc to 3.3.14, and Vitest to 5.0.5. Update uuid to 14.0.3, the existing fast-uri override to 3.1.9, the VitePress Vite override to 6.4.6, and compatible ws resolutions.
+- Reissue all seven packages because the tag workflow requires a matching cohort. Public framework APIs and application deployments are unchanged.
+- Defer native Capacitor/Firebase major upgrades, TypeScript 7, Pinia 4, jsdom 31, and unrelated minor migrations. Remaining audit findings in fixed SDK/Firebase dependency paths and older tooling require owner updates or separate compatibility work; this release does not claim a clean dependency audit.
+
 ## 0.5.1 - 2026-12-01
 
 ### Changed

@@ -1,5 +1,7 @@
 # Framework package release policy
 
+Version 0.5.5 is the dependency-maintenance cohort. It retains the 0.5.4 public contracts and uses the existing seven-package tag, archive-validation, and attestation workflow. Its dependency changes and deferred migrations are listed in the root changelog. GitHub release creation does not authorize npm publication or consumer rollout.
+
 Each package has explicit source exports, package files, MIT metadata, runtime
 dependencies, singleton peers, and public repository metadata. The workspace
 root remains private. A pushed stable `framework-vX.Y.Z` tag is the GitHub bridge

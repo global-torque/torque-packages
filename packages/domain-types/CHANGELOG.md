@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Reissue the required framework release cohort without domain contract changes.
+
 ## 0.5.1 - 2026-12-01
 
 - Widened Ory session identity and device metadata contracts for omitted,

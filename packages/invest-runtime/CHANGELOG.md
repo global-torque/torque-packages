@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Update uuid to 14.0.3, compatible transitive dependencies, and the development test toolchain. Native plugin versions and public APIs are unchanged.
+
 ## 0.5.3 - 2026-12-01
 
 - Expose the optional `background` user-refresh field through `RuntimeProfileRepositoryStore.getUser`, matching the feature repository and restoring typed host consumption.

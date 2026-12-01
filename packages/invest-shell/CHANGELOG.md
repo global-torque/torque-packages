@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Reissue with matching framework dependencies and updated development Vue/Vite/test tooling. Shell source, styles, and public APIs are unchanged.
+
 ## 0.5.4 - 2026-12-01
 
 - Replace pending account-avatar skeletons with centered foreground spinners on background surfaces in the sidebar, mobile account menu, and PWA account overlay. Preserve avatar sizes, host-controlled loading, menu actions, and normal avatar rendering.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5 - 2026-12-01
+
+- Reissue with the dependency-maintenance cohort and matching internal dependencies. Public APIs are unchanged.
+
 ## 0.5.1 - 2026-12-01
 
 - Uses the verified `@global-torque/sdk` 0.6.2 GitHub Release archive.
