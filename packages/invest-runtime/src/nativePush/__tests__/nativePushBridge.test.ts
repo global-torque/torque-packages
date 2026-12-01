@@ -1099,6 +1099,121 @@ describe("nativePushBridge", () => {
     );
   });
 
+  it("reports a refresh setup failure when the localStorage getter throws", async () => {
+    const { bridge, runtimeConfig } = await importBridgeWithFreshConfig();
+    setUserApiUrl(runtimeConfig);
+    await expect(bridge.requestNativePushPermissionConsent()).resolves.toBe(
+      "registered",
+    );
+
+    const storage = window.localStorage;
+    const enrollment = bridge.useNativePushEnrollmentState();
+    hoisted.getTokenMock.mockResolvedValue({ token: "native-token-2" });
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get: () => {
+        throw new Error("localStorage unavailable");
+      },
+    });
+    hoisted.listeners.tokenReceived?.[0]?.({ token: "untrusted-token" });
+
+    await vi.waitFor(() => {
+      expect(enrollment.value.phase).toBe("setup-failed");
+    });
+    expect(enrollment.value).toMatchObject({
+      available: true,
+      consent: "accepted",
+      permission: "granted",
+      phase: "setup-failed",
+    });
+    expect(hoisted.reportErrorMock).toHaveBeenCalledWith(
+      expect.any(Error),
+      "Failed to refresh native push token",
+      expect.objectContaining({ source: "nativePush" }),
+    );
+    expect(hoisted.subscribeDeviceMock).toHaveBeenCalledOnce();
+    expect(storage.getItem(NATIVE_PUSH_EXPLAINER_STATE_KEY)).toBe("accepted");
+    expect(storage.getItem(NATIVE_PUSH_PERMISSION_STATE_KEY)).toBe("granted");
+
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: storage,
+    });
+
+    await expect(bridge.requestNativePushPermissionConsent()).resolves.toBe(
+      "registered",
+    );
+    expect(hoisted.requestPermissionsMock).not.toHaveBeenCalled();
+    expect(hoisted.subscribeDeviceMock).toHaveBeenCalledTimes(2);
+    expect(enrollment.value.phase).toBe("subscribed");
+    expect(
+      hasSyncedNativePushToken(
+        storage,
+        "user-1",
+        "android",
+        "native-token-2",
+      ),
+    ).toBe(true);
+  });
+
+  it("reports a refresh setup failure when refresh persistence exceeds storage quota", async () => {
+    const { bridge, runtimeConfig } = await importBridgeWithFreshConfig();
+    setUserApiUrl(runtimeConfig);
+    await expect(bridge.requestNativePushPermissionConsent()).resolves.toBe(
+      "registered",
+    );
+
+    const storage = window.localStorage;
+    const enrollment = bridge.useNativePushEnrollmentState();
+    const originalSetItem = storage.setItem.bind(storage);
+    const setItem = vi.spyOn(storage, "setItem").mockImplementation(
+      (key, value) => {
+        if (key === NATIVE_PUSH_TOKEN_REFRESH_STATE_KEY) {
+          throw new DOMException("Quota exceeded", "QuotaExceededError");
+        }
+        originalSetItem(key, value);
+      },
+    );
+    hoisted.getTokenMock.mockResolvedValue({ token: "native-token-2" });
+    hoisted.listeners.tokenReceived?.[0]?.({ token: "untrusted-token" });
+
+    await vi.waitFor(() => {
+      expect(enrollment.value.phase).toBe("setup-failed");
+    });
+    setItem.mockRestore();
+
+    expect(enrollment.value).toMatchObject({
+      available: true,
+      consent: "accepted",
+      permission: "granted",
+      phase: "setup-failed",
+    });
+    expect(hoisted.reportErrorMock).toHaveBeenCalledWith(
+      expect.any(DOMException),
+      "Failed to refresh native push token",
+      expect.objectContaining({ source: "nativePush" }),
+    );
+    expect(hoisted.subscribeDeviceMock).toHaveBeenCalledOnce();
+    expect(storage.getItem(NATIVE_PUSH_TOKEN_REFRESH_STATE_KEY)).toBeNull();
+    expect(storage.getItem(NATIVE_PUSH_EXPLAINER_STATE_KEY)).toBe("accepted");
+    expect(storage.getItem(NATIVE_PUSH_PERMISSION_STATE_KEY)).toBe("granted");
+
+    await expect(bridge.requestNativePushPermissionConsent()).resolves.toBe(
+      "registered",
+    );
+    expect(hoisted.requestPermissionsMock).not.toHaveBeenCalled();
+    expect(hoisted.subscribeDeviceMock).toHaveBeenCalledTimes(2);
+    expect(enrollment.value.phase).toBe("subscribed");
+    expect(
+      hasSyncedNativePushToken(
+        storage,
+        "user-1",
+        "android",
+        "native-token-2",
+      ),
+    ).toBe(true);
+  });
+
   it("reacquires changed tokens after tokenReceived without trusting its payload", async () => {
     const { bridge, runtimeConfig } = await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);

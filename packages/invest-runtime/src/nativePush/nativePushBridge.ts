@@ -1211,7 +1211,7 @@ async function handleNativePushTokenRefresh(
     return;
   }
 
-  let receipt: NativePushTokenObservationReceipt | null;
+  let receipt: NativePushTokenObservationReceipt | null = null;
 
   try {
     updateNativePushEnrollmentStateForLifetime(lifetime, {
@@ -1225,8 +1225,39 @@ async function handleNativePushTokenRefresh(
       lifetime,
       nativeModules.platform,
     );
+    if (!receipt) {
+      return;
+    }
+
+    if (
+      !isCurrentCommittedNativePushListener(lifetime, listenerGeneration)
+      || !isCurrentNativePushTokenObservation(receipt)
+      || registeredUserId !== lifetime.snapshot.identityId
+      || registeredPlatform !== nativeModules.platform
+    ) {
+      return;
+    }
+
+    const storage = getBrowserStorage();
+
+    if (!storage) {
+      throw new Error("Native push token refresh storage is unavailable.");
+    }
+
+    persistNativePushTokenRefresh(
+      storage,
+      lifetime.snapshot.identityId,
+      nativeModules.platform,
+      receipt.token,
+    );
   } catch (error) {
-    if (isCurrentCommittedNativePushListener(lifetime, listenerGeneration)) {
+    if (
+      isCurrentCommittedNativePushListener(lifetime, listenerGeneration)
+      && (
+        !receipt
+        || isCurrentNativePushTokenObservation(receipt)
+      )
+    ) {
       updateNativePushEnrollmentStateForLifetime(lifetime, {
         phase: "setup-failed",
       });
@@ -1236,33 +1267,6 @@ async function handleNativePushTokenRefresh(
     }
     return;
   }
-
-  if (!receipt) {
-    return;
-  }
-
-  if (
-    !isCurrentCommittedNativePushListener(lifetime, listenerGeneration)
-    || !isCurrentNativePushTokenObservation(receipt)
-    || registeredUserId !== lifetime.snapshot.identityId
-    || registeredPlatform !== nativeModules.platform
-  ) {
-    return;
-  }
-
-  const storage = getBrowserStorage();
-
-  if (!storage) {
-    return;
-  }
-
-  const token = receipt.token;
-  persistNativePushTokenRefresh(
-    storage,
-    lifetime.snapshot.identityId,
-    nativeModules.platform,
-    token,
-  );
 
   try {
     if (
