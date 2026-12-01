@@ -76,6 +76,8 @@ their source behavior.
 - `.` and `./install`: runtime install APIs.
 - `./adapters`: compatibility adapter registration for repositories, profile
   stores, analytics, notifications, and SEO hooks.
+
+`RuntimeProfileRepositoryStore.getUser` accepts optional `background: true` for profile refreshes that keep existing user content visible without enabling shared loading. The feature repository retains normal loading when no user data exists.
 - `./api-client-hooks`: API-client offline/analytics hook installer.
 - `./pwa`, `./pwa/*`: PWA policy, offline persistence, detector, registration
   bridge, and composables. `usePwaInstallPrompt` is opt-in, and the shared shell

@@ -49,6 +49,7 @@ export interface RuntimeProfileRepositoryStore {
   resetProfileData: () => void;
   getUser: (options?: {
     authoritative?: boolean;
+    background?: boolean;
     preserveDataOnError?: boolean;
   }) => Promise<unknown>;
   setUser: (data: IProfileData) => Promise<unknown>;

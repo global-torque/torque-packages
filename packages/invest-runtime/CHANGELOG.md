@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 - 2026-12-01
+
+- Expose the optional `background` user-refresh field through `RuntimeProfileRepositoryStore.getUser`, matching the feature repository and restoring typed host consumption.
+
 ## 0.5.1 - 2026-12-01
 
 ### Changed
