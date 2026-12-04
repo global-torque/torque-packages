@@ -366,7 +366,7 @@ export const useDomainWebSocketStore = defineStore('domainWebsockets', () => {
       const notification = message as INotification;
       assertNotificationShareFields(notification);
       lastMessageAt.value = new Date().toISOString();
-      getInvestRuntimeAdapters().notifications?.updateNotificationsData(notification);
+      getInvestRuntimeAdapters().notifications?.updateNotificationsData(notification, 'websocket');
       if (notification.type === 'internal') handleInternalMessage(notification);
     } catch (e) {
       console.error('Failed to process WebSocket message:', e);

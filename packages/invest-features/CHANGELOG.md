@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `updateNotificationsData` now implements the optional runtime WebSocket source argument for typed Pinia action observers. Existing native-push callers retain one argument.
+
 ## 0.5.5 - 2026-12-01
 
 - Update markdown-it to 15.0.3, uuid to 14.0.3, matching framework dependencies, and development tooling. Public APIs are unchanged.

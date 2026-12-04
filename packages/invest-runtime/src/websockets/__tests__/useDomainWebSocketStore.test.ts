@@ -249,6 +249,24 @@ describe('useDomainWebSocketStore', () => {
     error.mockRestore();
   });
 
+  it('marks WebSocket notification updates with their source', async () => {
+    const updateNotificationsData = vi.fn();
+    configureInvestRuntimeAdapters({
+      notifications: {
+        updateNotificationsData,
+        refreshNotifications: vi.fn(),
+        formatNotificationHref: vi.fn(() => ''),
+        fallbackHref: vi.fn(() => ''),
+      },
+    });
+    await startStore();
+    const received = notification(7);
+
+    emitMessage(received);
+
+    expect(updateNotificationsData).toHaveBeenCalledWith(received, 'websocket');
+  });
+
   it('preserves internal invalidations and canonical EVM operation snapshots', async () => {
     const handleInternalNotification = vi.fn();
     configureInvestRuntimeAdapters({
@@ -330,7 +348,7 @@ describe('useDomainWebSocketStore', () => {
 
     expect(updateNotificationsData).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ object_id: 999 }),
-    }));
+    }), 'websocket');
     expect(handleInternalNotification).toHaveBeenCalledOnce();
     expect(store.evmOperationInvalidation).toEqual({ operationId: 999, sequence: 1 });
     expect(store.latestEvmOperationSnapshot).toBeNull();
@@ -343,7 +361,7 @@ describe('useDomainWebSocketStore', () => {
     emitMessage(matchingNotification);
 
     expect(updateNotificationsData).toHaveBeenCalledTimes(2);
-    expect(updateNotificationsData).toHaveBeenNthCalledWith(2, matchingNotification);
+    expect(updateNotificationsData).toHaveBeenNthCalledWith(2, matchingNotification, 'websocket');
     expect(handleInternalNotification).toHaveBeenCalledTimes(2);
     expect(handleInternalNotification).toHaveBeenNthCalledWith(2, matchingNotification);
     expect(store.evmOperationInvalidation).toEqual({ operationId: 52, sequence: 2 });

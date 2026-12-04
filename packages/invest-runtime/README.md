@@ -29,10 +29,9 @@ no approved `@global-torque/sdk-runtime` destination.
   terminal cleanup. It never starts a business-data read. `lastMessageAt`
   records delivered business notifications, not heartbeat or transport activity.
   Legacy operation aliases continue to invalidate without publishing snapshots.
-- Filer model notification fields for consumers that already have a direct
-  update contract. Model notification ingestion neither resets nor invalidates
-  cached filer trees, and it never starts a business-data read. Initial loads
-  and explicit filer invalidation actions retain their existing behavior.
+- Filer model notification payload application for loaded private and account
+  trees. It preserves public offer trees, neither invalidates nor fetches, and
+  retains existing initial-load and explicit-invalidation behavior.
 - Frontend client error reporting to the current analytics-api/Loki backend via
   runtime analytics adapters.
 - Context-owned restricted application credentials, cached exact-origin direct
@@ -76,6 +75,10 @@ their source behavior.
 - `.` and `./install`: runtime install APIs.
 - `./adapters`: compatibility adapter registration for repositories, profile
   stores, analytics, notifications, and SEO hooks.
+
+`RuntimeNotificationsAdapter.updateNotificationsData` accepts optional source
+`'websocket'`. Runtime WebSocket delivery supplies it, while native push keeps
+its one-argument contract.
 
 `RuntimeProfileRepositoryStore.getUser` accepts optional `background: true` for profile refreshes that keep existing user content visible without enabling shared loading. The feature repository retains normal loading when no user data exists.
 - `./api-client-hooks`: API-client offline/analytics hook installer.

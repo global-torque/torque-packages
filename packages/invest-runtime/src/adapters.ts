@@ -115,7 +115,7 @@ export interface RuntimeAnalyticsAdapter {
 }
 
 export interface RuntimeNotificationsAdapter {
-  updateNotificationsData: (notification: INotification) => void;
+  updateNotificationsData: (notification: INotification, source?: 'websocket') => void;
   refreshNotifications: () => Promise<void>;
   formatNotificationHref: (notification: RuntimeNotificationLike) => string;
   fallbackHref: () => string;

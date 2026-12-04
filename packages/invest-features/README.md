@@ -57,6 +57,9 @@ native-push normalization does not check those fields. Matching notification
 IDs replace the existing row, and internal notifications remain outside the
 visible feed and unread count.
 
+The optional second argument is source `'websocket'`. Pinia action observers can
+use it to apply complete local payloads without reacting to native push.
+
 ## Notification table composition
 
 `VNotificationTable` accepts optional `row-actions` and `after-row` slots.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `RuntimeNotificationsAdapter.updateNotificationsData` accepts an optional `websocket` source. Runtime WebSocket delivery supplies it while native push retains its one-argument call.
+- Filer notification ingestion applies complete branch and deletion payloads to loaded private/account trees without invalidating object-query caches or public offer trees.
+
 ## 0.5.5 - 2026-12-01
 
 - Update uuid to 14.0.3, compatible transitive dependencies, and the development test toolchain. Native plugin versions and public APIs are unchanged.

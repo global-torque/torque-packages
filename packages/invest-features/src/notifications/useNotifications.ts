@@ -4,6 +4,7 @@ import {
 } from 'vue';
 import { acceptHMRUpdate, defineStore, storeToRefs } from 'pinia';
 import { useSessionStore } from '@global-torque/invest-runtime/session';
+import type { RuntimeNotificationsAdapter } from '@global-torque/invest-runtime/adapters';
 import type {
   IFormattedNotification,
   INotification,
@@ -114,7 +115,7 @@ export const useNotifications = defineStore('notifications', () => {
     ));
   });
 
-  const updateNotificationsData = (notification: INotification) => {
+  const updateNotificationsData: RuntimeNotificationsAdapter['updateNotificationsData'] = (notification) => {
     try {
       assertNotificationShareFields(notification);
     } catch {
