@@ -4,6 +4,7 @@ import {
 } from 'vue';
 import { acceptHMRUpdate, defineStore, storeToRefs } from 'pinia';
 import { navigateWithQueryParams } from '@global-torque/invest-runtime/navigation';
+import { useInvestApplicationContext } from '@global-torque/invest-runtime/application-context';
 import { getAuthLinks } from '../links.ts';
 import { useRepositoryAuth } from '../data/auth.repository.ts';
 import { useFormValidation } from '@global-torque/ui-kit/form-validation';
@@ -33,8 +34,35 @@ type FormModelSignIn = {
   password: string;
 }
 
+function resolveConfiguredDashboardReturnUrl(
+  value: string | null | undefined,
+  dashboardUrl: string,
+): string | null {
+  if (!value || !dashboardUrl) return null;
+  try {
+    const base = new URL(dashboardUrl);
+    const target = new URL(value);
+    if (
+      !['http:', 'https:'].includes(base.protocol)
+      || !['http:', 'https:'].includes(target.protocol)
+      || base.username || base.password
+      || target.username || target.password
+      || target.origin !== base.origin
+    ) return null;
+
+    const mount = base.pathname.replace(/\/+$/u, '') || '/';
+    if (mount !== '/' && target.pathname !== mount && !target.pathname.startsWith(`${mount}/`)) {
+      return null;
+    }
+    return target.href;
+  }
+  catch {
+    return null;
+  }
+}
 
 export const useLoginStore = defineStore('login', () => {
+  const dashboardUrl = useInvestApplicationContext().appConfig.urls.dashboard;
   const {
     signup: urlSignup,
     signin: urlSignin,
@@ -176,10 +204,9 @@ export const useLoginStore = defineStore('login', () => {
 
   // Login handlers
   const handleLoginSuccess = async () => {
-    const redirect = validateLocalPostAuthReturnPath(
-      invitationReturnPath() || getQueryParam('redirect'),
-      currentOrigin(),
-    );
+    const returnTo = invitationReturnPath() || getQueryParam('redirect');
+    const redirect = validateLocalPostAuthReturnPath(returnTo, currentOrigin())
+      || resolveConfiguredDashboardReturnUrl(returnTo, dashboardUrl);
     navigateWithQueryParams(redirect || urlProfile());
   };
 

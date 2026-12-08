@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Preserve configured Dashboard return URLs after password login, including query and hash, while retaining invitation precedence and local-return validation.
+
 ## 0.5.5 - 2026-12-01
 
 - Update markdown-it to 15.0.3, uuid to 14.0.3, matching framework dependencies, and development tooling. Public APIs are unchanged.

@@ -23,6 +23,13 @@ const mockSetLogin = vi.fn().mockResolvedValue(undefined);
 const mockGetLogin = vi.fn().mockResolvedValue(undefined);
 const sendEventMock = vi.fn().mockResolvedValue(undefined);
 const updateSessionMock = vi.fn();
+let mockDashboardUrl = 'https://dashboard.example.test:8081/dashboard';
+
+vi.mock('@global-torque/invest-runtime/application-context', () => ({
+  useInvestApplicationContext: () => ({
+    appConfig: { urls: { dashboard: mockDashboardUrl } },
+  }),
+}));
 
 // Mock the auth repository
 const mockGetAuthFlowState = ref<any>({ error: null });
@@ -116,6 +123,7 @@ describe('useLogin Store', () => {
     mockIsDemoAccountLoading.value = false;
     sessionStorage.clear();
     window.history.replaceState({}, '', '/signin');
+    mockDashboardUrl = 'https://dashboard.example.test:8081/dashboard';
     
     store = useLoginStore();
   });
@@ -143,6 +151,84 @@ describe('useLogin Store', () => {
   });
 
   describe('Password Login', () => {
+    it.each([
+      ['https://dashboard.example.test:8081/dashboard/funds/1352?filter=new&source=funds-check#offers', 'https://dashboard.example.test:8081/dashboard/funds/1352?filter=new&source=funds-check#offers'],
+      ['https://dashboard.example.test:8081/dashboard', 'https://dashboard.example.test:8081/dashboard'],
+      ['https://dashboard.example.test/dashboard/funds/1352', '/profile'],
+      ['https://other.example.test:8081/dashboard/funds/1352', '/profile'],
+      ['https://dashboard.example.test:8081/dashboard-other/funds/1352', '/profile'],
+      ['https://user:secret@dashboard.example.test:8081/dashboard/funds/1352', '/profile'],
+      ['//dashboard.example.test:8081/dashboard/funds/1352', '/profile'],
+      ['/offers?filter=new#offers', '/offers?filter=new#offers'],
+    ])('returns password login to the approved destination: %s', async (redirect, expected) => {
+      window.history.replaceState({}, '', `/signin?redirect=${encodeURIComponent(redirect)}`);
+      setActivePinia(createPinia());
+      store = useLoginStore();
+      store.model.email = 'test@example.com';
+      store.model.password = 'validPassword123!';
+      mockSetLoginState.value = { error: null, data: { session: mockSession } };
+
+      await store.loginPasswordHandler();
+
+      expect(navigateWithQueryParams).toHaveBeenCalledWith(expected);
+    });
+
+    it('captures Dashboard configuration separately for each login store', async () => {
+      const redirect = 'https://dashboard.example.test:8081/dashboard/funds/1352';
+      window.history.replaceState({}, '', `/signin?redirect=${encodeURIComponent(redirect)}`);
+      setActivePinia(createPinia());
+      store = useLoginStore();
+      mockDashboardUrl = 'https://other.example.test/app';
+      setActivePinia(createPinia());
+      const otherStore = useLoginStore();
+      mockSetLoginState.value = { error: null, data: { session: mockSession } };
+
+      for (const loginStore of [store, otherStore]) {
+        loginStore.model.email = 'test@example.com';
+        loginStore.model.password = 'validPassword123!';
+        await loginStore.loginPasswordHandler();
+      }
+
+      expect(navigateWithQueryParams).toHaveBeenNthCalledWith(1, redirect);
+      expect(navigateWithQueryParams).toHaveBeenNthCalledWith(2, '/profile');
+    });
+
+    it('retains a recovered invitation ahead of the Dashboard redirect', async () => {
+      rememberInvitationReturnForFlow({
+        flowId: mockFlowId,
+        invitationReturn: '/signup?invite=remembered-code',
+        origin: window.location.origin,
+      });
+      window.history.replaceState({}, '', `/signin?flow=${mockFlowId}&redirect=${encodeURIComponent(`${mockDashboardUrl}/funds/1352`)}`);
+      setActivePinia(createPinia());
+      store = useLoginStore();
+      await store.onMountedHandler();
+      store.model.email = 'test@example.com';
+      store.model.password = 'validPassword123!';
+      mockSetLoginState.value = { error: null, data: { session: mockSession } };
+
+      await store.loginPasswordHandler();
+
+      expect(navigateWithQueryParams).toHaveBeenCalledWith('/signup?invite=remembered-code');
+    });
+
+    it.each(['invalid', 'ftp://dashboard.example.test/dashboard', 'https://user:secret@dashboard.example.test:8081/dashboard'])(
+      'does not trust an invalid Dashboard configuration: %s',
+      async (dashboardUrl) => {
+        mockDashboardUrl = dashboardUrl;
+        window.history.replaceState({}, '', `/signin?redirect=${encodeURIComponent('https://dashboard.example.test:8081/dashboard/funds/1352')}`);
+        setActivePinia(createPinia());
+        const testStore = useLoginStore();
+        testStore.model.email = 'test@example.com';
+        testStore.model.password = 'validPassword123!';
+        mockSetLoginState.value = { error: null, data: { session: mockSession } };
+
+        await testStore.loginPasswordHandler();
+
+        expect(navigateWithQueryParams).toHaveBeenCalledWith('/profile');
+      },
+    );
+
     it('should handle successful password login', async () => {
       store.model.email = 'test@example.com';
       store.model.password = 'validPassword123!';

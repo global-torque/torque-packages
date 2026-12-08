@@ -14,6 +14,8 @@ Open-ended offer details render `latest_finalized_nav.nav_usdc_raw` as a dedicat
 
 Session refresh displays the active session email as read-only text and confirms it with the existing password. Authentication errors leave the compact dialog available for retry.
 
+Password login preserves local return paths and absolute HTTP(S) return URLs within the application's configured Dashboard origin and mount. Dashboard URLs with credentials or a different origin, port, or mount fall back to the existing profile destination. Invitation returns keep precedence.
+
 ## Ownership
 
 - Dashboard and public invest route-level `View*.vue` pages live in apps.
