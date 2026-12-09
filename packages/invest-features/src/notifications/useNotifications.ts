@@ -27,21 +27,24 @@ export interface NotificationFilter {
   model: string[];
 }
 
+// Keeps loaded rows visible while a request runs. A request that started
+// before the last resetAll returns to its caller but writes no state.
 const withActionState = async <T>(
   state: { value: ActionState<T> },
-  operation: () => Promise<T>,
+  operation: (isCurrent: () => boolean) => Promise<T>,
+  isCurrent: () => boolean,
 ): Promise<T> => {
   state.value.loading = true;
   state.value.error = null;
   try {
-    const data = await operation();
-    state.value.data = data;
+    const data = await operation(isCurrent);
+    if (isCurrent()) state.value.data = data;
     return data;
   } catch (error) {
-    state.value.error = error instanceof Error ? error : new Error(String(error));
+    if (isCurrent()) state.value.error = error instanceof Error ? error : new Error(String(error));
     throw error;
   } finally {
-    state.value.loading = false;
+    if (isCurrent()) state.value.loading = false;
   }
 };
 
@@ -89,13 +92,24 @@ export const useNotifications = defineStore('notifications', () => {
     return validItems;
   };
 
-  const loadAll = async () => withActionState(getAllState, async () => {
+  let resetGeneration = 0;
+  const withCurrentState = <T>(
+    state: { value: ActionState<T> },
+    operation: (isCurrent: () => boolean) => Promise<T>,
+  ) => {
+    const generation = resetGeneration;
+    return withActionState(state, operation, () => generation === resetGeneration);
+  };
+
+  const loadAll = async () => withCurrentState(getAllState, async (isCurrent) => {
     const response = await notificationsResource.list();
-    return setFormattedNotifications([...response.data] as unknown as INotification[]);
+    const items = [...response.data] as unknown as INotification[];
+    return isCurrent() ? setFormattedNotifications(items) : items;
   });
 
-  const markAllAsReadRequest = async () => withActionState(markAllAsReadState, async () => {
+  const markAllAsReadRequest = async () => withCurrentState(markAllAsReadState, async (isCurrent) => {
     await notificationsResource.markAllRead();
+    if (!isCurrent()) return;
     getAllState.value.data = (getAllState.value.data ?? []).map(item => ({ ...item, status: 'read' }));
     formattedNotifications.value = formattedNotifications.value.map(item => ({
       ...item,
@@ -104,8 +118,9 @@ export const useNotifications = defineStore('notifications', () => {
     }));
   });
 
-  const markAsReadByIdRequest = async (id: number) => withActionState(markAsReadByIdState, async () => {
+  const markAsReadByIdRequest = async (id: number) => withCurrentState(markAsReadByIdState, async (isCurrent) => {
     await notificationsResource.markRead({ id });
+    if (!isCurrent()) return;
     getAllState.value.data = (getAllState.value.data ?? []).map(item => (
       item.id === id ? { ...item, status: 'read' } : item
     ));
@@ -128,6 +143,7 @@ export const useNotifications = defineStore('notifications', () => {
   };
 
   const resetAll = () => {
+    resetGeneration += 1;
     formattedNotifications.value = [];
     notificationCache.clear();
     getAllState.value = createInitialActionState<INotification[]>();

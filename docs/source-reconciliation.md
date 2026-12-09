@@ -1,5 +1,7 @@
 # Source and release reconciliation
 
+The `0.5.6` candidate reissues all seven packages with matching internal versions. `invest-runtime` and `invest-features` change request-state ordering; the other five packages keep their `0.5.5` contracts.
+
 The `0.5.5` candidate reissues the `0.5.4` source contracts with reviewed dependency updates and matching internal package versions. The existing tag workflow produces seven GitHub-attested release archives. npm publication and application rollout remain separate operations.
 
 The `0.5.1` candidate reissues all seven packages for the parsed-notification

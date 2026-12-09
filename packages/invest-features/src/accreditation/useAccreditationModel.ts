@@ -11,7 +11,6 @@ import {
   withActionState,
   type OptionsStateData,
 } from '../modelState.ts';
-import { withOfflineHydrationMeta } from '@global-torque/invest-data/repository';
 import { acceptHMRUpdate, defineStore } from 'pinia';
 
 type AccreditationStates = {
@@ -43,15 +42,11 @@ export const useAccreditationModel = defineStore('feature-accreditation', () => 
 
   const getAll = async (profileId: number) => {
     let responseHeaders: Headers | null = null;
-    const result = await withActionState(getAllState, async () => {
+    return withActionState(getAllState, async () => {
       const response = await apiClient.get(`/auth/accreditation/${profileId}`);
       responseHeaders = response.headers;
       return response.data;
-    });
-    if (responseHeaders) {
-      getAllState.value = withOfflineHydrationMeta(getAllState.value, responseHeaders);
-    }
-    return result;
+    }, { responseHeaders: () => responseHeaders });
   };
 
   const create = async (profileId: number, note: string) =>

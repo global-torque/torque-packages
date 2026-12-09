@@ -129,4 +129,18 @@ describe('useNotifications', () => {
     expect(store.getAllState.data).toBeUndefined();
     expect(store.isSidebarOpen).toBe(false);
   });
+
+  it('ignores a notifications response that arrives after reset', async () => {
+    let resolveList!: (value: { data: INotification[] }) => void;
+    sdk.list.mockReturnValue(new Promise((resolve) => { resolveList = resolve; }));
+    const store = useNotifications();
+    const request = store.loadAll();
+
+    store.resetAll();
+    resolveList({ data: [notification(1)] });
+    await request;
+
+    expect(store.formattedNotifications).toEqual([]);
+    expect(store.getAllState).toMatchObject({ data: undefined, loading: false, error: null });
+  });
 });

@@ -89,24 +89,52 @@ export function createRepositoryStates<T extends Record<string, unknown>>(
     ...stateRefs,
     resetAll: () => {
       for (const key of keys) {
+        invalidateActionState(stateRefs[key]);
         stateRefs[key].value = createInitialActionState(undefined) as ActionState<T[keyof T]>;
       }
     },
   };
 }
 
+// The newest withActionState call owns each state ref. Older calls still
+// return or throw for their callers but never write the shared state.
+const latestActionCalls = new WeakMap<object, number>();
+let nextActionCallId = 0;
+
+/** Stop every in-flight withActionState call from writing this state. */
+export function invalidateActionState(stateRef: Ref<ActionState<unknown>>): void {
+  latestActionCalls.delete(stateRef);
+}
+
+export type WithActionStateOptions = {
+  /** Headers whose offline hydration metadata is applied with the newest success. */
+  responseHeaders?: () => Headers | null | undefined;
+};
+
 export async function withActionState<T>(
   stateRef: Ref<ActionState<T | undefined>>,
   action: () => Promise<T>,
+  options: WithActionStateOptions = {},
 ): Promise<T> {
+  nextActionCallId += 1;
+  const callId = nextActionCallId;
+  latestActionCalls.set(stateRef, callId);
+  const isLatest = () => latestActionCalls.get(stateRef) === callId;
+
   stateRef.value = createLoadingActionState<T | undefined>();
   try {
     const result = await action();
-    stateRef.value = createSuccessActionState(result);
+    if (isLatest()) {
+      const headers = options.responseHeaders?.();
+      const successState = createSuccessActionState<T | undefined>(result);
+      stateRef.value = headers ? withOfflineHydrationMeta(successState, headers) : successState;
+    }
     return result;
   }
   catch (error) {
-    stateRef.value = createErrorActionState<T | undefined>(error as Error);
+    if (isLatest()) {
+      stateRef.value = createErrorActionState<T | undefined>(error as Error);
+    }
     throw error;
   }
 }

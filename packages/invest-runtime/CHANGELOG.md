@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.6 - 2026-12-09
+
+- `withActionState` keeps only the newest call's result on each state ref, so a late older response or error no longer overwrites newer data. Callers still receive their own result or error. Adds the `responseHeaders` option for offline hydration metadata, `invalidateActionState`, and in-flight invalidation in `createRepositoryStates().resetAll()`.
+
 ## 0.5.5 - 2026-12-01
 
 - Update uuid to 14.0.3, compatible transitive dependencies, and the development test toolchain. Native plugin versions and public APIs are unchanged.

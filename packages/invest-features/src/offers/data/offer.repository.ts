@@ -14,7 +14,6 @@ import {
   validateOfferListCompatibilityEnvelope,
 } from '@global-torque/invest-data/migration/sdkReadCompatibility';
 import {
-  applyOfflineHydrationMeta,
   createRepositoryStates,
   formatValidCachedItems,
   withActionState,
@@ -333,11 +332,21 @@ export const useRepositoryOffer = defineStore('repository-offer', () => {
     setOfferCommentState: undefined,
     setOfferCommentOptionsState: undefined,
   });
-  let getOfferCommentsRequestId = 0;
+  // Identical concurrent public reads (tab prewarm, page mount) share one request.
+  const pendingOfferReads = new Map<string, Promise<unknown>>();
+  const sharePendingRead = <T>(key: string, read: () => Promise<T>): Promise<T> => {
+    const pending = pendingOfferReads.get(key);
+    if (pending) return pending as Promise<T>;
+    const request = read().finally(() => {
+      if (pendingOfferReads.get(key) === request) pendingOfferReads.delete(key);
+    });
+    pendingOfferReads.set(key, request);
+    return request;
+  };
 
-  const getOffers = async (maxPages = MAX_PUBLIC_OFFER_PAGES) => {
+  const getOffers = (maxPages = MAX_PUBLIC_OFFER_PAGES) => sharePendingRead(`list:${maxPages}`, async () => {
     let responseHeaders: Headers | null = null;
-    const result = await withActionState(getOffersState, async () => {
+    return withActionState(getOffersState, async () => {
       const allOffers: IOffer[] = [];
       let reportedCount = null;
       let countIsTrusted = true;
@@ -432,16 +441,12 @@ export const useRepositoryOffer = defineStore('repository-offer', () => {
         };
       }
       return formattedData;
-    });
-    if (responseHeaders) {
-      applyOfflineHydrationMeta(getOffersState, responseHeaders);
-    }
-    return result;
-  };
+    }, { responseHeaders: () => responseHeaders });
+  });
 
-  const getOfferOne = async (slug: string | number) => {
+  const getOfferOne = (slug: string | number) => sharePendingRead(`one:${String(slug)}`, async () => {
     let responseHeaders: Headers | null = null;
-    const result = await withActionState(getOfferOneState, async () => {
+    return withActionState(getOfferOneState, async () => {
       let response;
       let sdkValidationError;
       try {
@@ -475,28 +480,19 @@ export const useRepositoryOffer = defineStore('repository-offer', () => {
         }
       }
       return offerCache.format(offerData as unknown as IOfferApp);
-    });
-    if (responseHeaders) {
-      applyOfflineHydrationMeta(getOfferOneState, responseHeaders);
-    }
-    return result;
-  };
+    }, { responseHeaders: () => responseHeaders });
+  });
 
   const getOfferComments = async (id: number) => {
-    const requestId = ++getOfferCommentsRequestId;
     let responseHeaders: Headers | null = null;
-    const result = await withActionState(getOfferCommentsState, async () => {
+    return withActionState(getOfferCommentsState, async () => {
       const response = await apiClient.get('/public/comment', {
         params: { content_type: 'offer.offer', object_id: String(id) },
       });
       responseHeaders = response.headers;
       const data: unknown = response.data;
       return parseOfferCommentsResponse(data, String(id));
-    }, () => requestId === getOfferCommentsRequestId);
-    if (responseHeaders && requestId === getOfferCommentsRequestId) {
-      applyOfflineHydrationMeta(getOfferCommentsState, responseHeaders);
-    }
-    return result;
+    }, { responseHeaders: () => responseHeaders });
   };
 
   const setOfferComment = async (payload: IOfferCommentPayload) =>
@@ -547,7 +543,7 @@ export const useRepositoryOffer = defineStore('repository-offer', () => {
   };
 
   const resetAll = () => {
-    getOfferCommentsRequestId += 1;
+    pendingOfferReads.clear();
     offerCache.clear();
     resetActionStates();
   };
