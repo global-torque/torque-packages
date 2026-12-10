@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.6 - 2026-12-09
+
+- `withActionState` in `invest-runtime` accepts only the newest request for each state, and resets stop in-flight requests from writing. `invest-features` stores use the same helper, and the offer store shares identical in-flight reads.
+- Reissue all seven packages because the tag workflow requires a matching cohort.
+
 ## 0.5.5 - 2026-12-01
 
 - Accept the compatible dependency updates from PRs #33, #34, #35, #37, #38, #42, #43, and #44. The final lockfile resolves Happy DOM 21.0.4, re2js 2.10.0, undici 8.14.0, Vite 8.4.0, markdown-it 15.0.3, glob 13.0.7, source-map-js 1.3.0, and brace-expansion 5.1.2.

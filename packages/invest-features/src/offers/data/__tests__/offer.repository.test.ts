@@ -391,6 +391,34 @@ describe('useRepositoryOffer', () => {
     consoleError.mockRestore();
   });
 
+  it('shares one request between identical concurrent offer reads', async () => {
+    const offer = createOffer();
+    let resolveList!: (value: unknown) => void;
+    apiGetMock
+      .mockReturnValueOnce(new Promise(resolve => { resolveList = resolve; }))
+      .mockResolvedValueOnce({ data: offer, headers: new Headers() })
+      .mockResolvedValueOnce({ data: { count: 1, data: [offer] }, headers: new Headers() });
+    const store = useRepositoryOffer();
+
+    const firstList = store.getOffers();
+    const secondList = store.getOffers();
+    const [firstDetail, secondDetail] = await Promise.all([
+      store.getOfferOne(offer.slug),
+      store.getOfferOne(offer.slug),
+    ]);
+    resolveList({ data: { count: 1, data: [offer] }, headers: new Headers() });
+    const [firstResult, secondResult] = await Promise.all([firstList, secondList]);
+
+    expect(apiGetMock).toHaveBeenCalledTimes(2);
+    expect(secondResult).toBe(firstResult);
+    expect(secondDetail).toBe(firstDetail);
+    expect(store.getOffersState.data?.data).toHaveLength(1);
+
+    // A later read starts a new request.
+    await store.getOffers();
+    expect(apiGetMock).toHaveBeenCalledTimes(3);
+  });
+
   it('loads every public offer page using the reported count', async () => {
     const offers = Array.from({ length: 101 }, (_, index) => createOffer({
       id: index + 1,

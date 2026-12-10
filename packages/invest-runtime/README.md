@@ -79,6 +79,7 @@ their source behavior.
 
 `RuntimeProfileRepositoryStore.getUser` accepts optional `background: true` for profile refreshes that keep existing user content visible without enabling shared loading. The feature repository retains normal loading when no user data exists.
 - `./api-client-hooks`: API-client offline/analytics hook installer.
+- `./repository/action-state`: repository `ActionState` refs. `withActionState` lets only the newest call on a state ref write loading, success, or error; older calls still return or throw to their own callers. Pass `{ responseHeaders }` to apply offline hydration metadata with the newest success. `createRepositoryStates().resetAll()` and `invalidateActionState(ref)` stop in-flight calls from writing.
 - `./pwa`, `./pwa/*`: PWA policy, offline persistence, detector, registration
   bridge, and composables. `usePwaInstallPrompt` is opt-in, and the shared shell
   status stack does not intercept `beforeinstallprompt`; callers that supply the

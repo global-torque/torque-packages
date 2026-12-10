@@ -5,6 +5,7 @@ import { createInvestDataApiClient } from '@global-torque/invest-data/service/da
 import {
   applyOfflineHydrationMeta,
   createRepositoryStates,
+  invalidateActionState,
   withActionState,
   type OptionsStateData,
 } from '@global-torque/invest-runtime/repository/action-state';
@@ -291,6 +292,9 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     currentProfileRequestId++;
     currentProfileOptionsRequestId++;
     
+    invalidateActionState(setProfileByIdState);
+    invalidateActionState(setProfileState);
+
     // Reset only profile-specific states, NOT getUserState which contains the profiles list
     setProfileByIdState.value = { loading: false, error: null, data: undefined };
     getProfileByIdState.value = { loading: false, error: null, data: undefined };

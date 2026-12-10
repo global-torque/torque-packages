@@ -1,7 +1,7 @@
 import { APIError } from '@global-torque/invest-data/service/handlers/apiError';
 import type { ApiResponse } from '@global-torque/invest-data/service/types';
 import { useInvestApplicationContext } from '@global-torque/invest-runtime/application-context';
-import { createActionState, withActionState } from '../../modelState.ts';
+import { createActionState, invalidateActionState, withActionState } from '../../modelState.ts';
 import { computed } from 'vue';
 import {
   ISession, IAuthFlow, ILogoutFlow, ISchema, ISuccessfullNativeAuth,
@@ -28,20 +28,17 @@ export const useRepositoryAuth = () => {
   const setSignupState = createActionState<ISuccessfullNativeAuth>();
 
   const getSession = async (): Promise<ISession | null> => {
-    try {
-      const result = await withActionState(getSessionState, async () => {
+    // A 401 means "no session": the newest call stores empty data without an error.
+    const result = await withActionState(getSessionState, async () => {
+      try {
         const response = await apiClient.get<ISession>('/sessions/whoami');
         return response.data;
-      });
-      return result ?? null;
-    } catch (err) {
-      if (err instanceof APIError && err.data.statusCode === 401) {
-        getSessionState.value.data = undefined;
-        getSessionState.value.error = null;
-        return null;
+      } catch (err) {
+        if (err instanceof APIError && err.data.statusCode === 401) return undefined;
+        throw err;
       }
-      throw err;
-    }
+    });
+    return result ?? null;
   };
 
   const getAuthFlow = async (url: string, query?: Record<string, string>) =>
@@ -106,15 +103,21 @@ export const useRepositoryAuth = () => {
   });
 
   const resetAll = () => {
-    getSessionState.value = { loading: false, error: null, data: undefined };
-    getAuthFlowState.value = { loading: false, error: null, data: undefined };
-    setRecoveryState.value = { loading: false, error: null, data: undefined };
-    setLoginState.value = { loading: false, error: null, data: undefined };
-    setSignupState.value = { loading: false, error: null, data: undefined };
-    getSignupState.value = { loading: false, error: null, data: undefined };
-    getSchemaState.value = { loading: false, error: null, data: undefined };
-    getLoginState.value = { loading: false, error: null, data: undefined };
-    getLogoutState.value = { loading: false, error: null, data: undefined };
+    // Requests still in flight must not restore the previous user's data.
+    for (const state of [
+      getSessionState,
+      getAuthFlowState,
+      setRecoveryState,
+      setLoginState,
+      setSignupState,
+      getSignupState,
+      getSchemaState,
+      getLoginState,
+      getLogoutState,
+    ]) {
+      invalidateActionState(state);
+      state.value = { loading: false, error: null, data: undefined };
+    }
   };
 
   return {

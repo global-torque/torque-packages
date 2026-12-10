@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.6 - 2026-12-09
 
+- Feature stores use the runtime `withActionState`, so the newest request wins in the feature repositories that use it. The offer store shares one in-flight request between identical `getOffers` and `getOfferOne` calls and drops its manual comment request counter.
+- `useRepositoryAuth().getSession` handles a 401 inside the request, so only the newest session read can mark the user signed out. Accreditation `getAll` applies offline metadata only for the newest read.
+- `resetAll` in the auth repository and the notifications store, and `resetProfileData` in the profiles store, stop requests still in flight from writing the previous user's data.
 - Preserve configured Dashboard return URLs after password login, including query and hash, while retaining invitation precedence and local-return validation.
 
 ## 0.5.5 - 2026-12-01
