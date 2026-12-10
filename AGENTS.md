@@ -28,7 +28,9 @@ Generated evidence and build output includes `artifacts/`, general `dist/`, `cov
 
 Consumers may resolve npm artifacts or immutable Git-subpath revisions rather than this workspace. For package-boundary changes, validate the actual resolved artifact/revision (including packed tarballs where appropriate), not only a local workspace link. Keep source changes, releases, and consumer rollouts separate.
 
-## Validation
+## Verification
+
+The assigned check role is `ts_vue_check`. Use `pnpm@12.4.2`; the root has no lint script.
 
 Tests are colocated below `src` as `__tests__`, `*.test.*`, or `*.spec.*`. Start narrow for the affected package:
 
