@@ -147,7 +147,7 @@ its package bytes and provenance are not replaced. The earlier
 canonical `0.2.0` package artifacts or rollback proof exist.
 
 Before attestation, the release workflow builds the Node helpers and runs the
-package checks on Node 24. It creates the GitHub Release but
+package checks on Node 26. It creates the GitHub Release but
 does not publish npm packages or deploy apps. The provenance workflow verifies
 the tagged release and GitHub attestations. The separate manual
 `.github/workflows/publish.yml` workflow is the only npm publication path. It downloads and verifies the tagged tarballs, then publishes each exact archive once sequentially in dependency order with npm trusted publishing. It never builds or repacks source, retries, resumes, compares registry contents, or uses a fallback credential path; `NODE_AUTH_TOKEN` is unset before npm runs. A failed or partial cohort is abandoned and requires a new package version and immutable release tag.
