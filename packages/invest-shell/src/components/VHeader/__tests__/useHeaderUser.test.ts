@@ -6,6 +6,8 @@ import {
   it,
   vi,
 } from 'vitest';
+import { effectScope, nextTick, reactive } from 'vue';
+import type { FilerNotificationFields } from '@global-torque/domain-types/filerTypes';
 import { useHeaderUser } from '../useHeaderUser.ts';
 
 type UserSessionTraits = {
@@ -30,7 +32,9 @@ const state = vi.hoisted(() => ({
   storeToRefs: vi.fn((store: Record<string, unknown>) => store),
   useSessionStore: vi.fn(),
   useRepositoryProfiles: vi.fn(),
-  notificationFieldsState: { value: { data: undefined } },
+  notificationFieldsState: {
+    value: { data: undefined as FilerNotificationFields | undefined },
+  },
 }));
 
 vi.mock('@global-torque/invest-runtime/application-context', () => ({
@@ -82,7 +86,7 @@ describe('useHeaderUser', () => {
         image_link_id: 55,
       },
     };
-    state.notificationFieldsState.value = { data: undefined };
+    state.notificationFieldsState.value = reactive({ data: undefined });
     state.storeToRefs.mockImplementation((store: Record<string, unknown>) => store);
     state.useSessionStore.mockReturnValue({
       userSessionTraits: state.userSessionTraits,
@@ -142,5 +146,32 @@ describe('useHeaderUser', () => {
       },
     };
     expect(useHeaderUser().userDisplayName.value).toBe('ada@example.test');
+  });
+
+  it('refreshes the avatar only for the current file upsert', async () => {
+    const scope = effectScope();
+    const headerUser = scope.run(() => useHeaderUser())!;
+
+    state.notificationFieldsState.value.data = {
+      type: 'file',
+      action: 'upsert',
+      object_id: 56,
+    };
+    await nextTick();
+    expect(headerUser.avatarSrc.value).toBe(
+      'https://files.example.test/auth/files/55?size=small&v=0',
+    );
+
+    state.notificationFieldsState.value.data = {
+      type: 'file',
+      action: 'upsert',
+      object_id: 55,
+    };
+    await nextTick();
+    expect(headerUser.avatarSrc.value).toBe(
+      'https://files.example.test/auth/files/55?size=small&v=1',
+    );
+
+    scope.stop();
   });
 });

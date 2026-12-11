@@ -19,6 +19,7 @@ export function useHeaderUser() {
   const profilesRepository = getRequiredInvestRuntimeAdapter('profileRepository').getStore();
   const { getUserState } = storeToRefs(profilesRepository as any) as any;
   const { notificationFieldsState } = storeToRefs(useFilerModel() as any) as any;
+  const filerUrl = useInvestApplicationContext().appConfig.urls.api.filer ?? '';
   const avatarRevision = ref(0);
   const isOnline = ref(typeof navigator === 'undefined' ? true : navigator.onLine);
   const updateOnline = () => {
@@ -51,8 +52,9 @@ export function useHeaderUser() {
   watch(
     () => notificationFieldsState.value.data,
     (fields) => {
-      if (fields?.type !== 'file_thumbnail') return;
-      const sourceFileId = Number(fields.source_file_id);
+      const isFileUpsert = fields?.type === 'file' && fields.action === 'upsert';
+      if (fields?.type !== 'file_thumbnail' && !isFileUpsert) return;
+      const sourceFileId = Number(isFileUpsert ? fields.object_id : fields.source_file_id);
       if (Number.isSafeInteger(sourceFileId) && sourceFileId === Number(imageID.value)) {
         avatarRevision.value += 1;
       }
@@ -66,7 +68,6 @@ export function useHeaderUser() {
       return undefined;
     }
 
-    const filerUrl = useInvestApplicationContext().appConfig.urls.api.filer ?? '';
     return `${filerUrl}/auth/files/${id}?size=small&v=${avatarRevision.value}`;
   });
 
