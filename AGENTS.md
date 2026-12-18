@@ -2,6 +2,10 @@
 
 This private pnpm workspace is the source repository for seven independently reviewed public MIT packages under `@global-torque`: `domain-types`, `invest-core`, `invest-data`, `invest-runtime`, `invest-widgets`, `invest-features`, and `invest-shell`. The root is not publishable; package READMEs, manifests, exports, tests, and workflows are the authoritative contracts.
 
+## Applicable skills
+
+Before planning, implementation, testing, or review of relevant work, load and apply matching skills in your own session: `open-source-quality-steward` for package or public API work, `vue-core` for Vue components, `vue-testing` for Vue tests, and `playwright` for browser checks.
+
 ## Ownership and dependency direction
 
 The package graph is intentionally acyclic and dependency-first:
