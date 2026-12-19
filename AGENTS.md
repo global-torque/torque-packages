@@ -4,7 +4,11 @@ This private pnpm workspace is the source repository for seven independently rev
 
 ## Applicable skills
 
-Before planning, implementation, testing, or review of relevant work, load and apply matching skills in your own session: `open-source-quality-steward` for package or public API work, `vue-core` for Vue components, `vue-testing` for Vue tests, and `playwright` for browser checks.
+Before planning, implementation, testing, or review of relevant work, load and apply matching skills in your own session: `open-source-quality-steward` for package or public API work, `vue-core` for Vue components, `vue-composables` for reusable adaptive composables, `vue-pinia` for Pinia stores and shared state, `vue-router` for route integration, `vue-testing` for Vue tests, and `playwright` for browser checks.
+
+## Framework and technical-review evidence
+
+For Vue, Pinia, Vite, or Vitest work, read focused framework or library docs for the version resolved by the affected package. Check that package's `package.json` and `pnpm-lock.yaml`; do not infer its version from the workspace root alone. For package-boundary claims, also inspect the consumer's resolved artifact or immutable source revision as described above. Every technical role, including architecture and technical reviewers, follows the workspace [Framework documentation and skill evidence](../AGENTS.md#framework-documentation-and-skill-evidence) rule in its own session and records actual skill IDs, exact references and pins, and the concrete constraint or reuse decision each informed. Missing required evidence makes a technical review inconclusive under workspace [Technical review evidence](../AGENTS.md#technical-review-evidence).
 
 ## Ownership and dependency direction
 
