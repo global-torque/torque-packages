@@ -8,7 +8,7 @@ Before planning, implementation, testing, or review of relevant work, load and a
 
 ## Framework and technical-review evidence
 
-For Vue, Pinia, Vite, or Vitest work, read focused framework or library docs for the version resolved by the affected package. Check that package's `package.json` and `pnpm-lock.yaml`; do not infer its version from the workspace root alone. For package-boundary claims, also inspect the consumer's resolved artifact or immutable source revision as described above. Every technical role, including architecture and technical reviewers, follows the workspace [Framework documentation and skill evidence](../AGENTS.md#framework-documentation-and-skill-evidence) rule in its own session and records actual skill IDs, exact references and pins, and the concrete constraint or reuse decision each informed. Missing required evidence makes a technical review inconclusive under workspace [Technical review evidence](../AGENTS.md#technical-review-evidence).
+For Vue, Pinia, Vite, or Vitest work, read focused framework or library docs for the version resolved by the affected package. Check that package's `package.json` and `pnpm-lock.yaml`; do not infer its version from the workspace root alone. For package-boundary claims, also inspect the consumer's resolved artifact or immutable source revision as described above. Every technical role, including architecture and technical reviewers, follows the workspace Framework documentation and skill evidence rule in its own session and records actual skill IDs, exact references and pins, and the concrete constraint or reuse decision each informed. Missing required evidence makes a technical review inconclusive under the workspace Technical review evidence rule.
 
 ## Ownership and dependency direction
 
@@ -54,3 +54,19 @@ For docs-only instruction changes, use focused diff/path/link/command checks; a 
 ## Release instructions
 
 When updating a Torque package Git commit, tag, or registry version, update every declaration of that package in the app manifests and pnpm-workspace.yaml, including direct dependencies and parent>child overrides. Do not change all seven packages merely to make their hashes match; update other packages when their public APIs require a coordinated release. Regenerate pnpm-lock.yaml with pnpm—never edit it by hand—and check that each Torque package has one intended source resolution. Multiple lockfile snapshots caused by peer dependencies are acceptable. Run the relevant typechecks and build with the new lockfile.
+
+## Agent responsibilities
+
+Resolve agents and skills by ID through OpenCode discovery. Read references relative to the loaded skill's base directory.
+
+| Step or responsibility | Agent source |
+| --- | --- |
+| Primary-owned steps and decisions | `primary`: [AGENTS.md](./AGENTS.md) |
+| Research report required before complexity assessment | `scout` |
+| Approved review remediation | `fixer` |
+| Specialist review (optional) | `review` |
+| Independent report synthesis | `review-consensus` |
+| Repository verifications | `ts_vue_check` |
+| Execute required checks | `ts_vue_check` |
+| Review-fix verification only | `verify` |
+| Test-value review | `test-value-review` |
