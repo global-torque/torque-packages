@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `reasonable_belief` to the accreditation status contract and expose a distinct `isAccreditationReasonableBelief` formatted-profile flag.
+
 ## 0.5.6 - 2026-12-09
 
 - Reissue the required framework release cohort without contract changes.

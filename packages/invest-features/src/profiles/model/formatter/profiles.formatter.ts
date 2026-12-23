@@ -72,6 +72,10 @@ export class ProfileFormatter {
     return this.profile.accreditation_status === AccreditationTypes.approved;
   }
 
+  get isAccreditationReasonableBelief() {
+    return this.profile.accreditation_status === AccreditationTypes.reasonable_belief;
+  }
+
   get isAccreditationInProgress() {
     return this.profile.accreditation_status === AccreditationTypes.in_progress;
   }
@@ -121,6 +125,7 @@ export class ProfileFormatter {
       isKycDeclined: this.isKycDeclined,
       isKycNew: this.isKycNew,
       isKycNone: this.isKycNone,
+      isAccreditationReasonableBelief: this.isAccreditationReasonableBelief,
       isAccreditationApproved: this.isAccreditationApproved,
       isAccreditationInProgress: this.isAccreditationInProgress,
       isAccreditationPending: this.isAccreditationPending,

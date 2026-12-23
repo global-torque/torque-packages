@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Format `reasonable_belief` profiles with a distinct status flag while keeping `isAccreditationApproved` false.
+
 ## 0.5.6 - 2026-12-09
 
 - Feature stores use the runtime `withActionState`, so the newest request wins in the feature repositories that use it. The offer store shares one in-flight request between identical `getOffers` and `getOfferOne` calls and drops its manual comment request counter.

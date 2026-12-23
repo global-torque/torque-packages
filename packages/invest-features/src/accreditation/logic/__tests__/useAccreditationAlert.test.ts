@@ -87,6 +87,24 @@ describe('useAccreditationAlert', () => {
     });
   });
 
+  it('shows reasonable belief as a distinct, non-verified accreditation status', () => {
+    selectedUserProfileData.value = {
+      id: 42,
+      isKycApproved: true,
+      isAccreditationApproved: false,
+      accreditation_status: AccreditationTypes.reasonable_belief,
+    };
+
+    const api = useAccreditationAlert();
+
+    expect(api.alertModel.value).toMatchObject({
+      show: true,
+      title: 'Reasonable Belief',
+      description: expect.stringContaining('not verified accreditation'),
+      buttonText: undefined,
+    });
+  });
+
   it('marks profile loading only while the selected profile is still unresolved', () => {
     isSelectedProfileLoading.value = true;
 

@@ -50,6 +50,12 @@ export const AccreditationTextStatuses: Record<AccreditationStatus, ITextStatuse
     class: 'expired',
     button: true,
   },
+  [AccreditationTypes.reasonable_belief]: {
+    text: 'Reasonable Belief',
+    class: 'reasonable-belief',
+    tooltip: 'The issuer accepted a reasonable belief that you are accredited based on supporting information. '
+      + 'This is not verified accreditation.',
+  },
   [AccreditationTypes.approved]: {
     text: 'Verified',
     class: 'success',
@@ -85,6 +91,12 @@ export const AccreditationAlerts: Record<AccreditationStatus, IAlerts> = {
     description: 'Your accreditation has expired. Please upload updated documents to renew verification for this profile.',
     class: 'expired',
     button: true,
+  },
+  [AccreditationTypes.reasonable_belief]: {
+    title: 'Reasonable Belief',
+    description: 'The issuer accepted a reasonable belief that you are accredited based on supporting information. '
+      + 'This status is not verified accreditation.',
+    class: 'reasonable-belief',
   },
   [AccreditationTypes.approved]: {
     title: 'Verified',
