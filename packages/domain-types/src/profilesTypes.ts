@@ -331,6 +331,7 @@ export interface IProfileFormatted extends IProfileIndividual {
   isKycDeclined: boolean;
   isKycNew: boolean;
   isKycNone: boolean;
+  isAccreditationReasonableBelief: boolean;
   isAccreditationApproved: boolean;
   isAccreditationInProgress: boolean;
   isAccreditationPending: boolean;

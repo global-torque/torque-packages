@@ -3,6 +3,7 @@ export const AccreditationTypes = {
   pending: 'pending',
   info_required: 'info_required',
   expired: 'expired',
+  reasonable_belief: 'reasonable_belief',
   approved: 'approved',
   declined: 'declined',
 } as const;

@@ -32,6 +32,7 @@ source based.
 - `analytics/analyticsBody`: analytics request body normalization with exact
   credential-field redaction. User, business, numeric, URL, and diagnostic
   values are retained unless assigned to a known credential field.
+- `accreditation/status`: accreditation status constants and exhaustive text and alert records. `reasonable_belief` is labeled separately from `approved` and is not described as verified.
 - `decimal/canonicalDecimal`: numeric(38,18) canonical-string validation, exact scaled-integer arithmetic, comparison, and display formatting.
 - `evm/walletInfo`: EVM wallet status-only response normalization and deposit-address extraction.
 - `filer/publicImage`: pure public filer image URL and `srcset` builders with injected `filerUrl`.

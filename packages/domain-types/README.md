@@ -20,7 +20,7 @@ This package owns DTOs, status constants, request/response shapes, and data-shap
 
 ## Public Exports
 
-- `accreditationTypes`: accreditation status constants and raw accreditation response shapes.
+- `accreditationTypes`: accreditation status constants and raw accreditation response shapes. `reasonable_belief` is distinct from verified `approved` status.
 - `analyticsTypes`: analytics DTOs, log levels, client contracts, frontend
   service labels, and client error context shapes.
 - `authConstants`: Ory self-service API endpoint path constants and AAL2 query contract.
@@ -37,7 +37,7 @@ This package owns DTOs, status constants, request/response shapes, and data-shap
 - `kycTypes`: KYC status constants and raw KYC response/launch contracts.
 - `notificationsTypes`: notification payload, token, data-field, EVM progress evidence, and formatted notification contracts.
 - `offerTypes`: offer status constants, offer response/comment payload contracts, and formatted offer contracts. `IOffer.valuation`, `IOffer.amount_raised`, and `IOffer.target_raise` are exact decimal strings. `IOffer.reg_type`, `IOffer.offer_jurisdiction`, and `IOffer.offering_mode` are ordered `string[]` fields under their existing names. Offer comments use the generic `offer.offer` target with a string `object_id` and render the required `author` name.
-- `profilesTypes`: profile/user/background-information request and response contracts.
+- `profilesTypes`: profile/user/background-information request and response contracts. Formatted profiles expose `isAccreditationReasonableBelief` separately from `isAccreditationApproved`.
 - `profileTypes`: stable investment profile type constants and unions.
 - `redemptionDigest`: Global Torque Canonical JSON Grammar v1 encoding, SHA-256 helpers, and
   the typed `CanonicalJsonError` validation contract.

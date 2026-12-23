@@ -1,6 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AccreditationTypes } from '@global-torque/domain-types/accreditationTypes';
 import type { IProfileIndividual } from '@global-torque/domain-types/profilesTypes';
 import { ProfileFormatter } from '../profiles.formatter.ts';
+
+describe('ProfileFormatter accreditation status', () => {
+  it('keeps reasonable belief separate from approved verification', () => {
+    const profile = {
+      id: 1150,
+      accreditation_status: AccreditationTypes.reasonable_belief,
+      data: {},
+    } as unknown as IProfileIndividual;
+
+    const formatted = new ProfileFormatter(profile).format();
+
+    expect(formatted.isAccreditationReasonableBelief).toBe(true);
+    expect(formatted.isAccreditationApproved).toBe(false);
+    expect(formatted.accreditation_status).toBe(AccreditationTypes.reasonable_belief);
+  });
+});
 
 describe('ProfileFormatter beneficial-owner collection', () => {
   afterEach(() => {

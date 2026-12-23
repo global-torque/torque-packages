@@ -29,6 +29,8 @@ Password login preserves local return paths and absolute HTTP(S) return URLs wit
 - Static/public route pages such as contact, terms, resource-center, KYC,
   authentication, and offer-detail views are app-owned; there is no
   `@global-torque/invest-features/static` route-page facade.
+- Profile formatting exposes `isAccreditationReasonableBelief` separately from
+  `isAccreditationApproved`; reasonable belief never implies verified status.
 
 ## Public Subpaths
 
