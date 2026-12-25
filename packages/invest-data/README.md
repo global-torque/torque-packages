@@ -72,7 +72,9 @@ package exposes only framework-free clients and repository-state helpers.
   compatibility, backed by the pinned SDK validator for all other fields.
 - `./evm` and `./investDataClient`: EVM endpoint repository factories.
 - `./filer`: authenticated and public filer object-tree requests, including the
-  validated authenticated account tree at `GET /auth/objects/my`.
+  validated authenticated account tree at `GET /auth/objects/my`. Pass
+  `force: true` to `fetchObjectTree` to request HTTP cache revalidation;
+  ordinary reads retain their existing cache behavior.
 - `./redemptions`: validated, offline-aware redemption lifecycle client and
   typed lifecycle result.
 - `./vault`: exact-string investment/redemption intent, investor
