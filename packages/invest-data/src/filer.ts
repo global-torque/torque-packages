@@ -165,6 +165,7 @@ export interface FetchObjectTreeOptions {
   objectId: FilerId;
   objectName: string;
   signal?: AbortSignal;
+  force?: boolean;
 }
 
 export interface FetchMyObjectTreeOptions {
@@ -193,7 +194,10 @@ export async function fetchObjectTree(options: FetchObjectTreeOptions): Promise<
   const prefix = options.access === 'public' ? '/public/objects' : '/auth/objects';
   const response = await apiClient.get<unknown>(
     `${prefix}/${buildObjectPath(options.objectName, options.objectId)}`,
-    { signal: options.signal },
+    {
+      signal: options.signal,
+      ...(options.force ? { headers: { 'Cache-Control': 'no-cache' } } : {}),
+    },
   );
   return parseFilerObjectTree(response.data);
 }

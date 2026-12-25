@@ -59,6 +59,20 @@ describe('filer request client', () => {
     expect(Object.keys(publicTree.entities)).toEqual(['2']);
   });
 
+  it('requests cache revalidation only for forced object-tree reads', async () => {
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => new Response(
+      JSON.stringify({ entities: {} }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchObjectTree({ access: 'private', objectName: 'offer', objectId: 10 });
+    await fetchObjectTree({ access: 'private', objectName: 'offer', objectId: 10, force: true });
+
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Cache-Control')).toBeNull();
+    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('Cache-Control')).toBe('no-cache');
+  });
+
   it('preserves intentional nested object paths while encoding each segment', async () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request) => new Response(JSON.stringify({ entities: {} }), {
       status: 200,
