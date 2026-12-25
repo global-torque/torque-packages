@@ -4,14 +4,14 @@ This repository is the independent source workspace for the seven investment
 framework packages under the `@global-torque` namespace. The workspace root
 is private; each package is an independently reviewed MIT package candidate.
 
-The current candidate is `0.5.6` for all seven packages. It is source based:
+The current candidate is `0.5.7` for all seven packages. It is source based:
 published files contain the explicit `src` exports and the host application
 provides the Vue/Vite toolchain and singleton peers. The candidate is local and
 non-promotable until the primary maintainer completes the accepted release
-gates. Push the matching `framework-v0.5.6` tag to run the GitHub bridge release
+gates. Push the matching `framework-v0.5.7` tag to run the GitHub bridge release
 workflow and produce the GitHub Release assets and attestations. This candidate
-requires the published `@global-torque/sdk` 0.6.2 transport and changes runtime
-notification adapters to receive parsed `INotification` objects. The previously reviewed
+requires the published `@global-torque/sdk` 0.6.2 transport and forwards native
+notification IDs to the authenticated notifications page. The previously reviewed
 `framework-v0.2.2` source tag, commit, and immutable artifacts remain
 retained as history; no canonical `0.2.0` package artifacts were produced.
 The immutable `framework-v0.4.13` release at source commit
@@ -142,8 +142,8 @@ The framework release uses the `@global-torque/ui-kit` 0.4.0 and
 Create a release by pushing a matching version tag:
 
 ```sh
-git tag framework-v0.5.6
-git push origin framework-v0.5.6
+git tag framework-v0.5.7
+git push origin framework-v0.5.7
 ```
 
 Use the `Verify framework release provenance` workflow for an explicit
