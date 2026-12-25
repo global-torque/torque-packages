@@ -1928,6 +1928,20 @@ describe("nativePushBridge", () => {
     expect(hoisted.localScheduleMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["9101", "/dashboard/notifications?notification_id=9101"],
+    ["1&redirect=/wallet", "/dashboard/notifications"],
+    ["9007199254740993", "/dashboard/notifications"],
+  ])("routes Firebase notification ID %s through the inbox", async (id, expected) => {
+    const { bridge, runtimeConfig } = await importBridgeWithFreshConfig();
+    setUserApiUrl(runtimeConfig);
+    await bridge.requestNativePushPermissionConsent();
+    hoisted.listeners.notificationActionPerformed?.[0]?.({
+      notification: { id: "firebase-message", data: { notification_id: id } },
+    });
+    expect(window.location.assign).toHaveBeenCalledWith(expected);
+  });
+
   it("routes notification taps through the configured dashboard destination", async () => {
     const { bridge, runtimeAdapters, runtimeConfig } =
       await importBridgeWithFreshConfig();
@@ -1956,7 +1970,10 @@ describe("nativePushBridge", () => {
     );
   });
 
-  it("routes Android foreground local-notification taps through the embedded Firebase payload", async () => {
+  it.each([
+    [{ notification: JSON.stringify(validNotification) }, "/dashboard/profile/55/wallet"],
+    [{ notification_id: "9101" }, "/dashboard/notifications?notification_id=9101"],
+  ] as const)("routes Android foreground local-notification taps to %s", async (data, expected) => {
     const { bridge, runtimeAdapters, runtimeConfig } =
       await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);
@@ -1975,9 +1992,7 @@ describe("nativePushBridge", () => {
         id: "foreground-local-tap",
         title: "Wallet update",
         body: "Wallet balance changed",
-        data: {
-          notification: JSON.stringify(validNotification),
-        },
+        data,
       },
     });
 
@@ -1991,9 +2006,7 @@ describe("nativePushBridge", () => {
         hoisted.localScheduleMock.mock.calls[0]?.[0].notifications[0],
     });
 
-    expect(window.location.assign).toHaveBeenCalledWith(
-      "/dashboard/profile/55/wallet",
-    );
+    expect(window.location.assign).toHaveBeenCalledWith(expected);
   });
 
   it("routes Android foreground local-notification taps to notifications fallback when embedded payload is missing", async () => {
