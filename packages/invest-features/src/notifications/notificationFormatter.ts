@@ -7,6 +7,7 @@ import type {
   NotificationDestination,
 } from '@global-torque/domain-types/notificationsTypes';
 import { assertNotificationShareFields } from '@global-torque/invest-core/notifications/shareFields';
+import { isEmptyNotificationId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
 import { reportError } from '@global-torque/invest-runtime/error/errorReporting';
 
 /** Builds a host URL for a destination. Returns undefined to use the configured links. */
@@ -19,25 +20,12 @@ export function setNotificationDestinationHrefResolver(resolver: NotificationDes
   destinationHrefResolver = resolver;
 }
 
-/** A positive safe integer or its canonical decimal string. */
-function toPositiveId(value: unknown): number | undefined {
-  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : undefined;
-  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return undefined;
-  const id = Number(value);
-  return Number.isSafeInteger(id) ? id : undefined;
-}
-
-/** An empty value as the backend sends it: missing, null, zero or an empty string. */
-function isEmptyId(value: unknown): boolean {
-  return value === undefined || value === null || value === 0 || value === '' || value === '0';
-}
-
 /**
  * The record's object ID. `fields.object_id` keeps priority, as before; native
  * push payloads may carry it only as `data.object_id`.
  */
 function recordObjectId(fieldsValue: unknown, dataValue: unknown): number | undefined {
-  return toPositiveId(isEmptyId(fieldsValue) ? dataValue : fieldsValue);
+  return toNotificationId(isEmptyNotificationId(fieldsValue) ? dataValue : fieldsValue);
 }
 
 /**
@@ -47,8 +35,8 @@ function recordObjectId(fieldsValue: unknown, dataValue: unknown): number | unde
  */
 function namedProfileId(fields: INotificationDataFields): number | null | undefined {
   const profile = fields.profile as { ID?: unknown; id?: unknown } | undefined;
-  const values = [profile?.ID, profile?.id, fields.profile_id].filter(value => !isEmptyId(value));
-  const ids = values.map(toPositiveId);
+  const values = [profile?.ID, profile?.id, fields.profile_id].filter(value => !isEmptyNotificationId(value));
+  const ids = values.map(toNotificationId);
   if (ids.some(id => id === undefined)) return null;
   if (new Set(ids).size > 1) return null;
   return ids[0];
@@ -77,9 +65,9 @@ export function selectNotificationDestination(notification: INotification): Noti
   const profileId = namedId ?? undefined;
   const isInvestment = type.includes('investment');
   const isWallet = type.includes('wallet');
-  // On other records the object ID is the wallet, investment or document, as their
-  // repositories read it, so only a named profile may supply the profile.
-  const ownProfileId = type.includes('profile') ? profileRecordId(namedId, objectId) : profileId;
+  // `data.obj` names what the object ID belongs to. On a wallet, investment or
+  // document the object ID is that object, so only a named profile may supply the profile.
+  const ownProfileId = notification?.data?.obj === 'profile' ? profileRecordId(namedId, objectId) : profileId;
 
   if (fields.kyc_status === 'declined' || fields.funding_status === 'failed') {
     return { name: 'contact' };

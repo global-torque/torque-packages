@@ -37,6 +37,7 @@
     "./offer/metrics": "./src/offer/metrics.ts",
     "./offer/formatter": "./src/offer/formatter.ts",
     "./onboarding/intents": "./src/onboarding/intents.ts",
+    "./notifications/ids": "./src/notifications/ids.ts",
     "./notifications/shareFields": "./src/notifications/shareFields.ts",
     "./profiles/formatting": "./src/profiles/formatting.ts",
     "./profiles/avatarInitial": "./src/profiles/avatarInitial.ts",

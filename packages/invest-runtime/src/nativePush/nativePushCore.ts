@@ -1,4 +1,5 @@
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
+import { toNotificationId } from '@global-torque/invest-core/notifications/ids';
 
 export const NATIVE_PUSH_EXPLAINER_STATE_KEY = 'invest-pro:native-push:explainer-decision';
 export const NATIVE_PUSH_PERMISSION_STATE_KEY = 'invest-pro:native-push:permission-decision';
@@ -71,12 +72,6 @@ function toFiniteNumber(value: unknown): number | null {
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
-/** A finite number or a canonical decimal string, as the notification formatter accepts. */
-function toObjectId(value: unknown): number | null {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  return typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : null;
-}
-
 function toNonEmptyString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
@@ -122,7 +117,11 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
   const createdAt = toNonEmptyString(parsedCandidate.created_at);
   const updatedAt = toNonEmptyString(parsedCandidate.updated_at);
   const objectName = toNonEmptyString(notificationData.obj);
-  const objectId = toObjectId(notificationData.object_id);
+  // A malformed ID becomes empty, as the formatter reads it, so `fields.object_id`
+  // still decides and the push opens what the inbox opens for the same record.
+  const objectId = notificationData.object_id === undefined || notificationData.object_id === null
+    ? null
+    : toNotificationId(notificationData.object_id) ?? 0;
 
   if (
     id === null

@@ -31,9 +31,9 @@ const createNotification = (
 });
 
 // Backend records carry partial profiles and string IDs, so the fixtures stay loosely typed.
-const withFields = (type: string, fields: Record<string, unknown>): INotification => createNotification({
+const withFields = (type: string, fields: Record<string, unknown>, obj = 'notification'): INotification => createNotification({
   type,
-  data: { obj: 'notification', object_id: 0, fields: { type, ...fields } as INotificationDataFields },
+  data: { obj, object_id: 0, fields: { type, ...fields } as INotificationDataFields },
 });
 
 describe('NotificationFormatter', () => {
@@ -44,7 +44,7 @@ describe('NotificationFormatter', () => {
   it.each<[string, INotification, NotificationDestination]>([
     ['declined KYC on an investment', withFields('investment_update', { object_id: 123, kyc_status: 'declined', profile: { ID: 55 } }), { name: 'contact' }],
     ['failed funding on a wallet', withFields('wallet_update', { object_id: 456, funding_status: 'failed', profile: { ID: 55 } }), { name: 'contact' }],
-    ['expired accreditation', withFields('profile_update', { object_id: 55, accreditation_status: 'expired' }), { name: 'profile.accreditation', params: { profileId: 55 } }],
+    ['expired accreditation', withFields('profile_update', { object_id: 55, accreditation_status: 'expired' }, 'profile'), { name: 'profile.accreditation', params: { profileId: 55 } }],
     ['an investment of profile 55', withFields('investment_update', { object_id: '123', profile: { ID: '55' } }), { name: 'investment.timeline', params: { profileId: 55, id: 123 } }],
     ['an investment without a profile', withFields('investment_update', { object_id: 123 }), { name: 'notifications' }],
     ['a wallet of profile 55', withFields('wallet_update', { object_id: 456, profile: { id: 55 } }), { name: 'profile.wallet', params: { profileId: 55 } }],
@@ -56,15 +56,17 @@ describe('NotificationFormatter', () => {
     ['a wallet with conflicting profile IDs', withFields('wallet_update', { object_id: 456, profile: { ID: 55, id: 66 } }), { name: 'notifications' }],
     ['a wallet with a malformed profile ID', withFields('wallet_update', { object_id: 456, profile: { ID: '055' } }), { name: 'notifications' }],
     ['a wallet with an unsafe profile ID', withFields('wallet_update', { object_id: 456, profile: { ID: 2 ** 53 } }), { name: 'notifications' }],
-    ['a profile update without a nested profile', withFields('profile_update', { object_id: 55 }), { name: 'profile.account', params: { profileId: 55 } }],
+    ['a profile update without a nested profile', withFields('profile_update', { object_id: 55 }, 'profile'), { name: 'profile.account', params: { profileId: 55 } }],
     ['a document update', withFields('document_update', { object_id: 7, profile: { ID: 55 } }), { name: 'notifications' }],
     ['a new profile status on a general update', withFields('general', { profile: { kyc_status: 'new' } }), { name: 'offers' }],
     ['an unknown type', withFields('mystery', { object_id: 9 }), { name: 'notifications' }],
     ['an investment with a malformed object ID', withFields('investment_update', { object_id: '12a', profile: { ID: 55 } }), { name: 'notifications' }],
     ['expired accreditation on an investment without a profile', withFields('investment_update', { object_id: 123, accreditation_status: 'expired' }), { name: 'notifications' }],
     ['accreditation without any ID', withFields('profile_update', { accreditation_status: 'declined' }), { name: 'notifications' }],
-    ['a profile update whose object and profile_id conflict', withFields('profile_update', { object_id: 55, profile_id: 66 }), { name: 'notifications' }],
+    ['a profile update whose object and profile_id conflict', withFields('profile_update', { object_id: 55, profile_id: 66 }, 'profile'), { name: 'notifications' }],
     ['expired accreditation on a document without a profile', withFields('document_update', { object_id: 7, accreditation_status: 'expired' }), { name: 'notifications' }],
+    ['an accreditation update on a profile object', withFields('accreditation_update', { object_id: 55, accreditation_status: 'expired' }, 'profile'), { name: 'profile.accreditation', params: { profileId: 55 } }],
+    ['a profile update whose object is a wallet', withFields('profile_update', { object_id: 456 }, 'wallet'), { name: 'notifications' }],
     ['a profile whose ID is only on data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 55, fields: { type: 'profile_update' } } }), { name: 'profile.account', params: { profileId: 55 } }],
     ['a profile with different IDs on fields and data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 55 } } }), { name: 'profile.account', params: { profileId: 55 } }],
   ])('sends %s to one destination', (_, notification, destination) => {

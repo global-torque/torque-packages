@@ -2,7 +2,7 @@
 
 ## 0.5.8 - 2026-12-26
 
-- Reissue the required framework release cohort without contract changes.
+- Add `notifications/ids` with `toNotificationId` and `isEmptyNotificationId`, the ID rules shared by the notification formatter and the native push parser.
 
 ## 0.5.7 - 2026-12-25
 

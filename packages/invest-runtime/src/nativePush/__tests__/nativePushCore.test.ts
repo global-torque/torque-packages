@@ -273,15 +273,17 @@ describe('nativePushCore', () => {
     }
   });
 
-  it('rejects an object ID that the notification formatter would not accept', () => {
-    const withObjectId = (objectId: unknown) => parseNativePushNotificationPayload({
+  it('reads a malformed data.object_id as empty, as the inbox formatter does', () => {
+    const withObjectIds = (dataObjectId: unknown, fieldsObjectId: unknown) => parseNativePushNotificationPayload({
       ...validNotification,
-      data: { ...validNotification.data, object_id: objectId },
+      data: { ...validNotification.data, object_id: dataObjectId, fields: { ...validNotification.data.fields, object_id: fieldsObjectId } },
     });
 
-    expect(withObjectId('055').ok).toBe(false);
-    expect(withObjectId('1.5').ok).toBe(false);
-    expect(withObjectId('55').ok).toBe(true);
+    const malformed = withObjectIds('0123', 123);
+    expect(malformed.ok && malformed.notification.data).toMatchObject({ object_id: 0, fields: { object_id: 123 } });
+    const canonical = withObjectIds('55', undefined);
+    expect(canonical.ok && canonical.notification.data.object_id).toBe(55);
+    expect(withObjectIds(undefined, 123).ok).toBe(false);
   });
 
   it('rejects partial payloads and selects foreground refresh behavior', () => {
