@@ -12,6 +12,7 @@ import { resetAllProfileData } from '../../resetAllData.ts';
 import { reportOfflineReadError } from '../../error/errorReporting.ts';
 import { shouldPreserveOfflineSession } from '../../session/offlineSession.ts';
 import { requestLogout } from '../../lifecycle/domainLifecycle.ts';
+import { APIError } from '@global-torque/invest-data/service/handlers/apiError';
 import { getRequiredInvestRuntimeAdapter } from '../../adapters.ts';
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
 
@@ -44,6 +45,14 @@ const sortProfilesByUpdatedAt = <T>(profiles: readonly T[]): T[] => (
       return right.updatedAt - left.updatedAt;
     })
     .map(({ profile }) => profile)
+);
+
+// `GET /auth/user` answers 401 for no session and 404 when the signed-in user no
+// longer exists (OpenAPI). Both end the session; other errors keep it.
+const SESSION_REJECTED_STATUSES = [401, 404];
+
+const isSessionRejected = (error: unknown) => (
+  error instanceof APIError && SESSION_REJECTED_STATUSES.includes(error.data.statusCode)
 );
 
 export const useProfilesStore = defineStore('profiles', () => {
@@ -203,14 +212,14 @@ export const useProfilesStore = defineStore('profiles', () => {
     void init();
   }, { immediate: true });
 
-  // if there is error in getUser (profiles) call logout - could happen if session expired
+  // Log out only when the API rejects the session or the user. A server or
+  // network error while reloading the user must not sign the user out.
   watch(() => getUserState.value.error, async () => {
-    if (getUserState.value.error) {
-      if (shouldPreserveOfflineSession(userSession.value, getUserState.value.error)) {
-        return;
-      }
-      void requestLogout();
-    }
+    const error = getUserState.value.error;
+    if (!isSessionRejected(error)) return;
+    // A rejection while the device reports offline may be stale; keep the local session.
+    if (shouldPreserveOfflineSession(userSession.value, error)) return;
+    void requestLogout();
   }, { immediate: true });
 
   const setSelectedUserProfileById = (id: number) => {

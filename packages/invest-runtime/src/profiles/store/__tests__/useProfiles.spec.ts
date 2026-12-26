@@ -8,6 +8,7 @@ import { useRoute } from 'vue-router';
 import { ref, computed, reactive } from 'vue';
 import { useProfilesStore } from '../useProfiles.ts';
 import { resetAllProfileData } from '@global-torque/invest-runtime/reset';
+import { APIError } from '@global-torque/invest-data/service/handlers/apiError';
 import {
   clearDomainLifecycleHandlersForTests,
   registerLogoutRequestHandler,
@@ -593,7 +594,12 @@ describe('useProfilesStore', () => {
     expect(store.selectedUserProfileId).toBe(456);
   });
 
-  it('requests logout when profiles fail to load online', async () => {
+  it.each([
+    ['a rejected session (401)', () => new APIError('Unauthorized', new Response(null, { status: 401 })), 1],
+    ['a deleted user (404)', () => new APIError('Not Found', new Response(null, { status: 404 })), 1],
+    ['a server error (503)', () => new APIError('Service Unavailable', new Response(null, { status: 503 })), 0],
+    ['an error without a status', () => new Error('Unexpected'), 0],
+  ])('logs out online only for %s', async (_case, createError, logouts) => {
     setActivePinia(createPinia());
 
     Object.defineProperty(window.navigator, 'onLine', {
@@ -601,7 +607,7 @@ describe('useProfilesStore', () => {
       value: true,
     });
 
-    const profileError = new Error('Unauthorized');
+    const profileError = createError();
 
     (useRepositoryProfiles as any).mockReturnValue({
       getUserState: ref({
@@ -625,10 +631,10 @@ describe('useProfilesStore', () => {
 
     await Promise.resolve();
 
-    expect(logoutRequestHandler).toHaveBeenCalledTimes(1);
+    expect(logoutRequestHandler).toHaveBeenCalledTimes(logouts);
   });
 
-  it('preserves the local session when profiles fail to load offline', async () => {
+  it('preserves the local session when a 401 arrives while offline', async () => {
     setActivePinia(createPinia());
 
     Object.defineProperty(window.navigator, 'onLine', {
@@ -636,7 +642,7 @@ describe('useProfilesStore', () => {
       value: false,
     });
 
-    const profileError = new Error('Failed to fetch');
+    const profileError = new APIError('Unauthorized', new Response(null, { status: 401 }));
     const getUserState = ref({
       data: undefined,
       loading: false,

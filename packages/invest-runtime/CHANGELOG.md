@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `useProfilesStore` logs out only when loading the user returns 401 or 404 (user not found). A server, network or other HTTP error no longer signs the user out.
 - Type the `loadUserProfiles` and `loadInvestment` adapter ports as `Promise<unknown>`. Their callers only await them, so hosts can return their repository calls without a cast.
 
 ## 0.5.7 - 2026-12-25
