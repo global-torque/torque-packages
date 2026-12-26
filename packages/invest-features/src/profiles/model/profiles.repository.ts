@@ -31,6 +31,12 @@ type ProfilesStates = {
   getProfileOptionsState: ISchema;
 };
 
+type GetUserOptions = {
+  authoritative?: boolean;
+  background?: boolean;
+  preserveDataOnError?: boolean;
+};
+
 export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   const apiClient = createInvestDataApiClient('user');
   const profileCache = createFormatterCache<IProfileIndividual, IProfileFormatted>({
@@ -188,30 +194,6 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return response.data;
     });
 
-  type GetUserOptions = {
-    authoritative?: boolean;
-    background?: boolean;
-    preserveDataOnError?: boolean;
-  };
-
-  /**
-   * Loads the signed-in user. Plain reads before any user data exists join one
-   * request, so the route guard and the profiles store do not both fetch it on
-   * page load. Refreshes after data exists always fetch, so a read after a
-   * change never gets an older response.
-   */
-  const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
-    const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
-    if (isInitialRead && initialUserRead) return initialUserRead;
-    const read = fetchUser(options);
-    if (isInitialRead) {
-      initialUserRead = read;
-      const clear = () => { if (initialUserRead === read) initialUserRead = null; };
-      read.then(clear, clear);
-    }
-    return read;
-  };
-
   const fetchUser = async (options: GetUserOptions): Promise<IUserFormatted> => {
     const requestId = ++currentUserRequestId;
     const previousData = getUserState.value.data;
@@ -246,6 +228,24 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     finally {
       if (requestId === currentUserRequestId) getUserState.value.loading = false;
     }
+  };
+
+  /**
+   * Loads the signed-in user. Plain reads that start before any user data exists
+   * join one request, so callers that start together on page load fetch once.
+   * Once data exists every read fetches, so a read after a change is never
+   * answered by an older request. A failed shared read is not reused.
+   */
+  const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
+    const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
+    if (isInitialRead && initialUserRead) return initialUserRead;
+    const read = fetchUser(options);
+    if (isInitialRead) {
+      initialUserRead = read;
+      const clear = () => { if (initialUserRead === read) initialUserRead = null; };
+      read.then(clear, clear);
+    }
+    return read;
   };
 
   const setOptimisticUserImageId = (imageLinkId: number) => {

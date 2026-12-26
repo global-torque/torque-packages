@@ -44,6 +44,21 @@ describe('profiles repository user refresh', () => {
     expect(apiClient.get).toHaveBeenCalledTimes(1);
   });
 
+  it('starts a new request after a shared first read fails', async () => {
+    apiClient.get
+      .mockRejectedValueOnce(new Error('Service Unavailable'))
+      .mockResolvedValueOnce(response(42));
+    const repository = useRepositoryProfiles();
+
+    await Promise.all([
+      expect(repository.getUser()).rejects.toThrow('Service Unavailable'),
+      expect(repository.getUser()).rejects.toThrow('Service Unavailable'),
+    ]);
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 42 });
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
+  });
+
   it('fetches again for every read once a user is loaded, so a read after a change is fresh', async () => {
     apiClient.get.mockResolvedValueOnce(response(42)).mockResolvedValueOnce(response(43)).mockResolvedValueOnce(response(44));
     const repository = useRepositoryProfiles();
