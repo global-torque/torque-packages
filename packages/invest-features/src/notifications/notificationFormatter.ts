@@ -55,6 +55,16 @@ function namedProfileId(fields: INotificationDataFields): number | null | undefi
 }
 
 /**
+ * The profile of a profile record. Only a profile record may use its object ID as
+ * the profile ID, and a named profile that differs from it is a conflict.
+ */
+function profileRecordId(namedId: number | null | undefined, objectId: number | undefined): number | undefined {
+  if (namedId === null) return undefined;
+  if (namedId === undefined) return objectId;
+  return objectId === undefined || objectId === namedId ? namedId : undefined;
+}
+
+/**
  * Chooses where a notification action leads. The order matters: a failed funding
  * on a wallet goes to Contact, not to the wallet. Without a valid ID the action
  * opens Notifications rather than a guessed screen.
@@ -67,10 +77,9 @@ export function selectNotificationDestination(notification: INotification): Noti
   const profileId = namedId ?? undefined;
   const isInvestment = type.includes('investment');
   const isWallet = type.includes('wallet');
-  // On wallet and investment records the object ID is the wallet or investment,
-  // as the wallet and investment repositories read it. Other records without a
-  // named profile keep the old rule and use the object ID as the profile.
-  const ownProfileId = namedId === undefined && !isInvestment && !isWallet ? objectId : profileId;
+  // On other records the object ID is the wallet, investment or document, as their
+  // repositories read it, so only a named profile may supply the profile.
+  const ownProfileId = type.includes('profile') ? profileRecordId(namedId, objectId) : profileId;
 
   if (fields.kyc_status === 'declined' || fields.funding_status === 'failed') {
     return { name: 'contact' };

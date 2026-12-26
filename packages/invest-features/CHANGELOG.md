@@ -4,6 +4,7 @@
 
 - `useRepositoryProfiles().getUser` shares one request between plain reads that start before any user is loaded, so a page load fetches `/auth/user` once. Reads after the user is loaded still always fetch.
 - Notifications choose one typed `destination` and build `buttonHref` from it. A host can pass `resolveNotificationHref` to `installInvestmentFeatureLifecycle` to build the URL from its own routes; other hosts keep the configured links. The profile comes from the nested profile or `profile_id`; a wallet or investment ID is no longer used as a profile ID, and a malformed or conflicting profile ID opens Notifications. The object ID is read from `fields.object_id`, or from `data.object_id` when `fields` has none. **Breaking:** `buttonTo`, `objectId` and `profileId` are removed from formatted notifications.
+- Notification actions use the object ID as the profile ID only on profile records, and open Notifications when it conflicts with the named profile. The notifications cache also reformats a record when `data.obj` or `data.object_id` changes, and View All links through the host destination resolver.
 
 ## 0.5.7 - 2026-12-25
 

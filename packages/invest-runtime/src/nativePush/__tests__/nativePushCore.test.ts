@@ -273,6 +273,17 @@ describe('nativePushCore', () => {
     }
   });
 
+  it('rejects an object ID that the notification formatter would not accept', () => {
+    const withObjectId = (objectId: unknown) => parseNativePushNotificationPayload({
+      ...validNotification,
+      data: { ...validNotification.data, object_id: objectId },
+    });
+
+    expect(withObjectId('055').ok).toBe(false);
+    expect(withObjectId('1.5').ok).toBe(false);
+    expect(withObjectId('55').ok).toBe(true);
+  });
+
   it('rejects partial payloads and selects foreground refresh behavior', () => {
     const result = parseNativePushNotificationPayload({
       data: {

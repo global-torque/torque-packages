@@ -71,6 +71,12 @@ function toFiniteNumber(value: unknown): number | null {
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
+/** A finite number or a canonical decimal string, as the notification formatter accepts. */
+function toObjectId(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  return typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : null;
+}
+
 function toNonEmptyString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
@@ -116,7 +122,7 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
   const createdAt = toNonEmptyString(parsedCandidate.created_at);
   const updatedAt = toNonEmptyString(parsedCandidate.updated_at);
   const objectName = toNonEmptyString(notificationData.obj);
-  const objectId = toFiniteNumber(notificationData.object_id);
+  const objectId = toObjectId(notificationData.object_id);
 
   if (
     id === null

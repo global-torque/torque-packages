@@ -63,6 +63,8 @@ describe('NotificationFormatter', () => {
     ['an investment with a malformed object ID', withFields('investment_update', { object_id: '12a', profile: { ID: 55 } }), { name: 'notifications' }],
     ['expired accreditation on an investment without a profile', withFields('investment_update', { object_id: 123, accreditation_status: 'expired' }), { name: 'notifications' }],
     ['accreditation without any ID', withFields('profile_update', { accreditation_status: 'declined' }), { name: 'notifications' }],
+    ['a profile update whose object and profile_id conflict', withFields('profile_update', { object_id: 55, profile_id: 66 }), { name: 'notifications' }],
+    ['expired accreditation on a document without a profile', withFields('document_update', { object_id: 7, accreditation_status: 'expired' }), { name: 'notifications' }],
     ['a profile whose ID is only on data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 55, fields: { type: 'profile_update' } } }), { name: 'profile.account', params: { profileId: 55 } }],
     ['a profile with different IDs on fields and data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 55 } } }), { name: 'profile.account', params: { profileId: 55 } }],
   ])('sends %s to one destination', (_, notification, destination) => {
