@@ -11,6 +11,7 @@ import {
   installInvestmentFeatureLifecycle,
   resetInvestmentFeatureLifecycleForTests,
 } from '../installFeatureLifecycle.ts';
+import { getInvestRuntimeAdapters } from '@global-torque/invest-runtime/adapters';
 import { ref } from 'vue';
 
 const logoutHandler = vi.fn().mockResolvedValue({ status: 'navigation-started' });
@@ -79,5 +80,28 @@ describe('installInvestmentFeatureLifecycle', () => {
     expect(resetNotifications).toHaveBeenCalledTimes(1);
     expect(resetOffers).toHaveBeenCalledTimes(1);
     expect(logoutHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives native push taps the same host-built link as the inbox', () => {
+    installInvestmentFeatureLifecycle({}, {
+      resolveNotificationHref: destination => (
+        destination.name === 'profile.wallet' ? `/dashboard/profile/${destination.params.profileId}/wallet`
+          : destination.name === 'notifications' ? '/dashboard/notifications' : undefined
+      ),
+    });
+
+    const href = getInvestRuntimeAdapters().notifications?.formatNotificationHref({
+      id: 9101,
+      user_id: 10,
+      content: 'Wallet updated',
+      status: 'unread',
+      type: 'wallet_update',
+      data: { obj: 'wallet', object_id: 456, fields: { type: 'wallet_update', object_id: 456, profile_id: 55 } },
+      created_at: '2026-12-26T05:00:00Z',
+      updated_at: '2026-12-26T05:00:00Z',
+    });
+
+    expect(href).toBe('/dashboard/profile/55/wallet');
+    expect(getInvestRuntimeAdapters().notifications?.fallbackHref?.()).toBe('/dashboard/notifications');
   });
 });

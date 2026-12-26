@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { NotificationFormatter } from '../notificationFormatter.ts';
-import type { INotification } from '@global-torque/domain-types/notificationsTypes';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  NotificationFormatter,
+  setNotificationDestinationHrefResolver,
+} from '../notificationFormatter.ts';
+import type {
+  INotification,
+  INotificationDataFields,
+  NotificationDestination,
+} from '@global-torque/domain-types/notificationsTypes';
 
 const createNotification = (
   overrides: Partial<INotification> = {},
@@ -23,7 +30,67 @@ const createNotification = (
   ...overrides,
 });
 
+// Backend records carry partial profiles and string IDs, so the fixtures stay loosely typed.
+const withFields = (type: string, fields: Record<string, unknown>): INotification => createNotification({
+  type,
+  data: { obj: 'notification', object_id: 0, fields: { type, ...fields } as INotificationDataFields },
+});
+
 describe('NotificationFormatter', () => {
+  afterEach(() => {
+    setNotificationDestinationHrefResolver(undefined);
+  });
+
+  it.each<[string, INotification, NotificationDestination]>([
+    ['declined KYC on an investment', withFields('investment_update', { object_id: 123, kyc_status: 'declined', profile: { ID: 55 } }), { name: 'contact' }],
+    ['failed funding on a wallet', withFields('wallet_update', { object_id: 456, funding_status: 'failed', profile: { ID: 55 } }), { name: 'contact' }],
+    ['expired accreditation', withFields('profile_update', { object_id: 55, accreditation_status: 'expired' }), { name: 'profile.accreditation', params: { profileId: 55 } }],
+    ['an investment of profile 55', withFields('investment_update', { object_id: '123', profile: { ID: '55' } }), { name: 'investment.timeline', params: { profileId: 55, id: 123 } }],
+    ['an investment without a profile', withFields('investment_update', { object_id: 123 }), { name: 'notifications' }],
+    ['a wallet of profile 55', withFields('wallet_update', { object_id: 456, profile: { id: 55 } }), { name: 'profile.wallet', params: { profileId: 55 } }],
+    ['a wallet of profile 55 through profile_id', withFields('wallet_update', { object_id: 456, profile_id: 55 }), { name: 'profile.wallet', params: { profileId: 55 } }],
+    ['a wallet whose object ID is not a profile', withFields('wallet_update', { object_id: 456 }), { name: 'notifications' }],
+    ['a wallet whose profile_id conflicts with its profile', withFields('wallet_update', { object_id: 456, profile_id: 66, profile: { ID: 55 } }), { name: 'notifications' }],
+    ['an investment of profile 55 through profile_id', withFields('investment_update', { object_id: 123, profile_id: '55' }), { name: 'investment.timeline', params: { profileId: 55, id: 123 } }],
+    ['a wallet whose profile has a zero ID and a real id', withFields('wallet_update', { object_id: 456, profile: { ID: '0', id: 55 } }), { name: 'profile.wallet', params: { profileId: 55 } }],
+    ['a wallet with conflicting profile IDs', withFields('wallet_update', { object_id: 456, profile: { ID: 55, id: 66 } }), { name: 'notifications' }],
+    ['a wallet with a malformed profile ID', withFields('wallet_update', { object_id: 456, profile: { ID: '055' } }), { name: 'notifications' }],
+    ['a wallet with an unsafe profile ID', withFields('wallet_update', { object_id: 456, profile: { ID: 2 ** 53 } }), { name: 'notifications' }],
+    ['a profile update without a nested profile', withFields('profile_update', { object_id: 55 }), { name: 'profile.account', params: { profileId: 55 } }],
+    ['a document update', withFields('document_update', { object_id: 7, profile: { ID: 55 } }), { name: 'notifications' }],
+    ['a new profile status on a general update', withFields('general', { profile: { kyc_status: 'new' } }), { name: 'offers' }],
+    ['an unknown type', withFields('mystery', { object_id: 9 }), { name: 'notifications' }],
+    ['an investment with a malformed object ID', withFields('investment_update', { object_id: '12a', profile: { ID: 55 } }), { name: 'notifications' }],
+    ['expired accreditation on an investment without a profile', withFields('investment_update', { object_id: 123, accreditation_status: 'expired' }), { name: 'notifications' }],
+    ['accreditation without any ID', withFields('profile_update', { accreditation_status: 'declined' }), { name: 'notifications' }],
+    ['a profile whose ID is only on data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 55, fields: { type: 'profile_update' } } }), { name: 'profile.account', params: { profileId: 55 } }],
+    ['a profile with different IDs on fields and data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 55 } } }), { name: 'profile.account', params: { profileId: 55 } }],
+  ])('sends %s to one destination', (_, notification, destination) => {
+    expect(new NotificationFormatter(notification).format().destination).toEqual(destination);
+  });
+
+  it('builds the link from the host resolver and falls back to configured links', () => {
+    const notification = withFields('wallet_update', { object_id: 456, profile_id: 55 });
+
+    expect(new NotificationFormatter(notification).format().buttonHref).toMatch(/\/profile\/55\/wallet$/);
+
+    setNotificationDestinationHrefResolver(destination => (
+      destination.name === 'profile.wallet' ? `/dashboard/p/${destination.params.profileId}/w` : undefined
+    ));
+    expect(new NotificationFormatter(notification).format().buttonHref).toBe('/dashboard/p/55/w');
+
+    const contact = withFields('wallet_update', { object_id: 456, funding_status: 'failed' });
+    expect(new NotificationFormatter(contact).format().buttonHref).toMatch(/\/contact-us$/);
+
+    setNotificationDestinationHrefResolver(() => '  ');
+    expect(new NotificationFormatter(notification).format().buttonHref).toMatch(/\/profile\/55\/wallet$/);
+
+    setNotificationDestinationHrefResolver(() => {
+      throw new Error('Missing required param');
+    });
+    expect(new NotificationFormatter(notification).format().buttonHref).toMatch(/\/profile\/55\/wallet$/);
+  });
+
   it('capitalizes default notification tag text without changing the rest', () => {
     const formatted = new NotificationFormatter(createNotification()).format();
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Notifications choose one typed `destination` and build `buttonHref` from it. A host can pass `resolveNotificationHref` to `installInvestmentFeatureLifecycle` to build the URL from its own routes; other hosts keep the configured links. The profile comes from the nested profile or `profile_id`; a wallet or investment ID is no longer used as a profile ID, and a malformed or conflicting profile ID opens Notifications. The object ID is read from `fields.object_id`, or from `data.object_id` when `fields` has none. **Breaking:** `buttonTo`, `objectId` and `profileId` are removed from formatted notifications.
 - Format `reasonable_belief` profiles with a distinct status flag while keeping `isAccreditationApproved` false.
 
 ## 0.5.6 - 2026-12-09

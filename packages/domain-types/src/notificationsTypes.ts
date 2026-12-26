@@ -98,6 +98,16 @@ export interface INotification {
   updated_at: string;
 }
 
+/** Where a notification action leads. Each host turns it into its own URL. */
+export type NotificationDestination =
+  | { name: 'notifications' }
+  | { name: 'investment.timeline'; params: { profileId: number; id: number } }
+  | { name: 'profile.wallet'; params: { profileId: number } }
+  | { name: 'profile.account'; params: { profileId: number } }
+  | { name: 'profile.accreditation'; params: { profileId: number } }
+  | { name: 'offers' }
+  | { name: 'contact' };
+
 export interface IFormattedNotification extends INotification {
   isNotificationInvestment: boolean;
   isNotificationDocument: boolean;
@@ -105,8 +115,6 @@ export interface IFormattedNotification extends INotification {
   isNotificationWallet: boolean;
   isNotificationProfile: boolean;
   isNotificationUser: boolean;
-  objectId: number;
-  profileId: number;
   kycDeclined: boolean;
   accreditationDeclined: boolean;
   accreditationExpired: boolean;
@@ -116,6 +124,6 @@ export interface IFormattedNotification extends INotification {
   buttonText: string;
   tagText: string;
   isUnread: boolean;
-  buttonTo: string;
+  destination: NotificationDestination;
   buttonHref: string;
 }

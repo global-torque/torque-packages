@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `NotificationDestination` and `IFormattedNotification.destination`. **Breaking:** remove the unused `IFormattedNotification.buttonTo`, `objectId` and `profileId`.
 - Type `IPlaidLinkExchange.accounts` as `IPlaidBankAccountSummary[]`, as in the OpenAPI `wallet_swaggerBankAccountSummary`.
 - Add optional `turnkey_policy_time` to `IEvmWalletAuthorizeStartResponse`, as in the OpenAPI `evm_WalletAuthorizationStartResponse`.
 - Add `reasonable_belief` to the accreditation status contract and expose a distinct `isAccreditationReasonableBelief` formatted-profile flag.
