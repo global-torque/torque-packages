@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add optional `turnkey_policy_time` to `IEvmWalletAuthorizeStartResponse`, as in the OpenAPI `evm_WalletAuthorizationStartResponse`.
 - Add `reasonable_belief` to the accreditation status contract and expose a distinct `isAccreditationReasonableBelief` formatted-profile flag.
 
 ## 0.5.6 - 2026-12-09

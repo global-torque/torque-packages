@@ -481,6 +481,7 @@ export interface IEvmWalletAuthorizeStartResponse {
   turnkey_policy_condition?: string;
   turnkey_policy_consensus?: string;
   turnkey_policy_notes?: string;
+  turnkey_policy_time?: string;
   turnkey_smart_contract_interfaces?: IEvmWalletAuthorizeTurnkeySmartContractInterface[];
   session_id: string;
   chain: string;
