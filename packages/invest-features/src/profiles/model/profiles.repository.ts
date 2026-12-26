@@ -74,6 +74,8 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   let currentProfileRequestId = 0;
   let currentProfileOptionsRequestId = 0;
   let currentUserRequestId = 0;
+  // The first plain user read of a session, shared by callers that start it at the same time.
+  let initialUserRead: Promise<IUserFormatted> | null = null;
 
   const {
     setProfileByIdState,
@@ -186,11 +188,31 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return response.data;
     });
 
-  const getUser = async (options: {
+  type GetUserOptions = {
     authoritative?: boolean;
     background?: boolean;
     preserveDataOnError?: boolean;
-  } = {}) => {
+  };
+
+  /**
+   * Loads the signed-in user. Plain reads before any user data exists join one
+   * request, so the route guard and the profiles store do not both fetch it on
+   * page load. Refreshes after data exists always fetch, so a read after a
+   * change never gets an older response.
+   */
+  const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
+    const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
+    if (isInitialRead && initialUserRead) return initialUserRead;
+    const read = fetchUser(options);
+    if (isInitialRead) {
+      initialUserRead = read;
+      const clear = () => { if (initialUserRead === read) initialUserRead = null; };
+      read.then(clear, clear);
+    }
+    return read;
+  };
+
+  const fetchUser = async (options: GetUserOptions): Promise<IUserFormatted> => {
     const requestId = ++currentUserRequestId;
     const previousData = getUserState.value.data;
     if (!options.background || !previousData) getUserState.value.loading = true;
@@ -305,6 +327,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
 
   const resetAll = () => {
     currentUserRequestId += 1;
+    initialUserRead = null;
     profileCache.clear();
     userCache.clear();
     resetActionStates();

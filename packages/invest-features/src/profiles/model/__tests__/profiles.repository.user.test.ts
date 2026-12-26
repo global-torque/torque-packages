@@ -30,6 +30,45 @@ describe('profiles repository user refresh', () => {
     apiClient.get.mockReset();
   });
 
+  it('shares one request between plain reads that start before any user is loaded', async () => {
+    let finish!: (value: ReturnType<typeof response>) => void;
+    apiClient.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const repository = useRepositoryProfiles();
+
+    const fromGuard = repository.getUser();
+    const fromStore = repository.getUser();
+    finish(response(42));
+
+    await expect(fromGuard).resolves.toMatchObject({ image_link_id: 42 });
+    await expect(fromStore).resolves.toMatchObject({ image_link_id: 42 });
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches again for every read once a user is loaded, so a read after a change is fresh', async () => {
+    apiClient.get.mockResolvedValueOnce(response(42)).mockResolvedValueOnce(response(43)).mockResolvedValueOnce(response(44));
+    const repository = useRepositoryProfiles();
+    await repository.getUser();
+
+    const first = repository.getUser();
+    const second = repository.getUser();
+    await Promise.all([first, second]);
+
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not hand a read started before a reset to the next session', async () => {
+    apiClient.get
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce(response(77));
+    const repository = useRepositoryProfiles();
+
+    void repository.getUser();
+    repository.resetAll();
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 77 });
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
+  });
+
   it('bypasses browser and offline caches for authoritative refreshes', async () => {
     apiClient.get.mockResolvedValue(response(77));
     const repository = useRepositoryProfiles();
