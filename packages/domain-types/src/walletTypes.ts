@@ -136,8 +136,17 @@ export interface IPlaidLinkTokenResponse {
   request_id: string;
 }
 
+// OpenAPI `wallet_swaggerBankAccountSummary`.
+export interface IPlaidBankAccountSummary {
+  account_id: string;
+  mask: string;
+  name: string;
+  subtype: string;
+  type: string;
+}
+
 export interface IPlaidLinkExchange {
-  accounts: [];
+  accounts: IPlaidBankAccountSummary[];
   access_token: string;
 }
 
