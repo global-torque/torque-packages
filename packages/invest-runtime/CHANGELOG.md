@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Type the `loadUserProfiles` and `loadInvestment` adapter ports as `Promise<unknown>`. Their callers only await them, so hosts can return their repository calls without a cast.
+
 ## 0.5.7 - 2026-12-25
 
 - Forward the notification ID from Firebase and Android local taps to the authenticated notifications page. Preserve existing full-notification destinations.
