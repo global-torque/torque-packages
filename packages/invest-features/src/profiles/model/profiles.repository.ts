@@ -240,8 +240,9 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
     if (isInitialRead && initialUserRead) return initialUserRead;
     const read = fetchUser(options);
+    // Any newer fetch takes over the user state, so a later caller must not join an older read.
+    initialUserRead = isInitialRead ? read : null;
     if (isInitialRead) {
-      initialUserRead = read;
       const clear = () => { if (initialUserRead === read) initialUserRead = null; };
       read.then(clear, clear);
     }

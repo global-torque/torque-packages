@@ -59,6 +59,21 @@ describe('profiles repository user refresh', () => {
     expect(apiClient.get).toHaveBeenCalledTimes(2);
   });
 
+  it('does not join a first read that a newer request superseded', async () => {
+    apiClient.get
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockRejectedValueOnce(new Error('Service Unavailable'))
+      .mockResolvedValueOnce(response(42));
+    const repository = useRepositoryProfiles();
+
+    void repository.getUser();
+    await expect(repository.getUser({ authoritative: true })).rejects.toThrow('Service Unavailable');
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 42 });
+    expect(repository.getUserState.data).toMatchObject({ image_link_id: 42 });
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+
   it('fetches again for every read once a user is loaded, so a read after a change is fresh', async () => {
     apiClient.get.mockResolvedValueOnce(response(42)).mockResolvedValueOnce(response(43)).mockResolvedValueOnce(response(44));
     const repository = useRepositoryProfiles();
