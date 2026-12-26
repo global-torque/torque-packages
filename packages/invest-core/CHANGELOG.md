@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.8 - 2026-12-26
+
+- Reissue the required framework release cohort without contract changes.
+
+## 0.5.7 - 2026-12-25
 
 - Add distinct, non-verified text and alert presentation for `reasonable_belief`.
 
