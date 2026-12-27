@@ -68,7 +68,9 @@ describe('NotificationFormatter', () => {
     ['an accreditation update on a profile object', withFields('accreditation_update', { object_id: 55, accreditation_status: 'expired' }, 'profile'), { name: 'profile.accreditation', params: { profileId: 55 } }],
     ['a profile update whose object is a wallet', withFields('profile_update', { object_id: 456 }, 'wallet'), { name: 'notifications' }],
     ['a profile whose ID is only on data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 55, fields: { type: 'profile_update' } } }), { name: 'profile.account', params: { profileId: 55 } }],
-    ['a profile with different IDs on fields and data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 55 } } }), { name: 'profile.account', params: { profileId: 55 } }],
+    ['a profile with different IDs on fields and data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 55, profile_id: 55 } } }), { name: 'notifications' }],
+    ['a wallet of profile 55 with different object IDs', createNotification({ type: 'wallet_update', data: { obj: 'wallet', object_id: 457, fields: { type: 'wallet_update', object_id: 456, profile_id: 55 } } }), { name: 'profile.wallet', params: { profileId: 55 } }],
+    ['an investment with different IDs on fields and data', createNotification({ type: 'investment_update', data: { obj: 'investment', object_id: 124, fields: { type: 'investment_update', object_id: 123, profile_id: 55 } } }), { name: 'notifications' }],
   ])('sends %s to one destination', (_, notification, destination) => {
     expect(new NotificationFormatter(notification).format().destination).toEqual(destination);
   });

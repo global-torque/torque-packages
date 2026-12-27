@@ -21,11 +21,14 @@ export function setNotificationDestinationHrefResolver(resolver: NotificationDes
 }
 
 /**
- * The record's object ID. `fields.object_id` keeps priority, as before; native
- * push payloads may carry it only as `data.object_id`.
+ * The record's object ID, from `data.object_id` or `data.fields.object_id`. Older
+ * records carry only the second one. `null` means that the two name different objects.
  */
-function recordObjectId(fieldsValue: unknown, dataValue: unknown): number | undefined {
-  return toNotificationId(isEmptyNotificationId(fieldsValue) ? dataValue : fieldsValue);
+function recordObjectId(fieldsValue: unknown, dataValue: unknown): number | null | undefined {
+  const dataId = toNotificationId(dataValue);
+  if (isEmptyNotificationId(fieldsValue)) return dataId;
+  const fieldsId = toNotificationId(fieldsValue);
+  return fieldsId && dataId && fieldsId !== dataId ? null : fieldsId;
 }
 
 /**
@@ -46,8 +49,8 @@ function namedProfileId(fields: INotificationDataFields): number | null | undefi
  * The profile of a profile record. Only a profile record may use its object ID as
  * the profile ID, and a named profile that differs from it is a conflict.
  */
-function profileRecordId(namedId: number | null | undefined, objectId: number | undefined): number | undefined {
-  if (namedId === null) return undefined;
+function profileRecordId(namedId: number | null | undefined, objectId: number | null | undefined): number | undefined {
+  if (namedId === null || objectId === null) return undefined;
   if (namedId === undefined) return objectId;
   return objectId === undefined || objectId === namedId ? namedId : undefined;
 }
