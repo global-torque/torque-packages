@@ -87,7 +87,7 @@ export interface RuntimeWalletSettingsModel {
   walletId: Ref<number>;
   createLinkExchangeState: Ref<ActionState<{
     access_token?: string;
-    accounts?: Array<{ account_id?: string; name?: string; mask?: string }>;
+    accounts?: Array<{ account_id?: string; name?: string; mask?: string | null }>;
   } | undefined>>;
   createLinkTokenState: Ref<ActionState<{ link_token?: string } | undefined>>;
   createLinkToken: (profileId: number) => Promise<unknown>;
