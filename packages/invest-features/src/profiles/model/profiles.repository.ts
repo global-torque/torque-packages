@@ -82,6 +82,8 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   let currentUserRequestId = 0;
   // The first plain user read of a session, shared by callers that start it at the same time.
   let initialUserRead: Promise<IUserFormatted> | null = null;
+  // Grows on every reset, so work from an earlier session can tell that it is late.
+  let session = 0;
 
   const {
     setProfileByIdState,
@@ -120,11 +122,25 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return data;
     });
 
+  /**
+   * Sends a write to the user. A read that started before the write ended may be old, so later
+   * reads must not join it. This runs before the action state changes, because watchers of that
+   * state read the user. A write from before a reset leaves the reads of the next session alone.
+   */
+  const changeUser = async <T>(write: () => Promise<T>): Promise<T> => {
+    const startedIn = session;
+    try {
+      return await write();
+    } finally {
+      if (startedIn === session) initialUserRead = null;
+    }
+  };
+
   const setProfile = async (data: IProfileData, type: string) =>
-    withActionState(setProfileState, async () => {
+    withActionState(setProfileState, () => changeUser(async () => {
       const response = await apiClient.post<IProfileData>(`/auth/profile/${type}`, data);
       return response.data;
-    });
+    }));
 
   const getProfileById = async (type: string, id: string | number) => {
     // Increment request ID to track this request
@@ -189,10 +205,10 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   };
 
   const setProfileById = async (data: IProfileData, type: string, id: string | number) =>
-    withActionState(setProfileByIdState, async () => {
+    withActionState(setProfileByIdState, () => changeUser(async () => {
       const response = await apiClient.patch<IProfileIndividual>(`/auth/profile/${type}/${id}`, data);
       return response.data;
-    });
+    }));
 
   const fetchUser = async (options: GetUserOptions): Promise<IUserFormatted> => {
     const requestId = ++currentUserRequestId;
@@ -220,6 +236,8 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return formatted;
     } catch (error) {
       if (requestId === currentUserRequestId) {
+        // Watchers of the state can retry at once, so they must not join the read that just failed.
+        initialUserRead = null;
         getUserState.value.error = error as Error;
         getUserState.value.data = options.preserveDataOnError ? previousData : undefined;
       }
@@ -258,10 +276,10 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   };
 
   const setUser = async (data: IProfileData) =>
-    withActionState(setUserState, async () => {
+    withActionState(setUserState, () => changeUser(async () => {
       const response = await apiClient.patch<IProfileData>('/auth/user', data);
       return response.data;
-    });
+    }));
 
   const setUserOptions = async () =>
     withActionState(setUserOptionsState, async () => {
@@ -270,7 +288,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     });
 
   const updateUserData = async (body: Record<string, unknown>) =>
-    withActionState(updateUserDataState, async () => {
+    withActionState(updateUserDataState, () => changeUser(async () => {
       const response = await apiClient.patch('/auth/user', body, {
         headers: {
           'Content-Type': 'application/json',
@@ -279,7 +297,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
         },
       });
       return response.data;
-    });
+    }));
 
   const updateNotificationData = (notification: INotification) => {
     if (!notification?.data?.fields) return;
@@ -328,6 +346,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
 
   const resetAll = () => {
     currentUserRequestId += 1;
+    session += 1;
     initialUserRead = null;
     profileCache.clear();
     userCache.clear();
