@@ -1,5 +1,5 @@
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
-import { toNotificationId } from '@global-torque/invest-core/notifications/ids';
+import { isEmptyNotificationId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
 
 export const NATIVE_PUSH_EXPLAINER_STATE_KEY = 'invest-pro:native-push:explainer-decision';
 export const NATIVE_PUSH_PERMISSION_STATE_KEY = 'invest-pro:native-push:permission-decision';
@@ -95,6 +95,19 @@ function normalizeNotificationData(value: unknown): Record<string, unknown> | nu
   };
 }
 
+/**
+ * The record's object ID, `0` when it is empty. `null` rejects the record: the ID is missing,
+ * malformed, or differs from `fields.object_id`, so the push cannot tell what to open.
+ */
+function readObjectId(dataValue: unknown, fieldsValue: unknown): number | null {
+  if (dataValue === undefined || dataValue === null) return null;
+  const dataId = isEmptyNotificationId(dataValue) ? 0 : toNotificationId(dataValue);
+  if (dataId === undefined) return null;
+  if (isEmptyNotificationId(fieldsValue)) return dataId;
+  const fieldsId = toNotificationId(fieldsValue);
+  return fieldsId === undefined || (dataId && dataId !== fieldsId) ? null : dataId;
+}
+
 function normalizeNotificationCandidate(candidate: unknown): INotification | null {
   const parsedCandidate = parseObjectCandidate(candidate);
 
@@ -117,11 +130,8 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
   const createdAt = toNonEmptyString(parsedCandidate.created_at);
   const updatedAt = toNonEmptyString(parsedCandidate.updated_at);
   const objectName = toNonEmptyString(notificationData.obj);
-  // A malformed ID becomes empty, as the formatter reads it, so `fields.object_id`
-  // still decides and the push opens what the inbox opens for the same record.
-  const objectId = notificationData.object_id === undefined || notificationData.object_id === null
-    ? null
-    : toNotificationId(notificationData.object_id) ?? 0;
+  const fields = notificationData.fields as Record<string, unknown>;
+  const objectId = readObjectId(notificationData.object_id, fields.object_id);
 
   if (
     id === null
@@ -137,7 +147,6 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
     return null;
   }
 
-  const fields = notificationData.fields as Record<string, unknown>;
   const fieldsType = toNonEmptyString(fields.type) ?? type;
 
   return {

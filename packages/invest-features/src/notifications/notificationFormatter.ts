@@ -100,6 +100,17 @@ export function selectNotificationDestination(notification: INotification): Noti
   return { name: 'notifications' };
 }
 
+/** The label follows the destination, so a button never names another screen. */
+const DESTINATION_BUTTON_TEXT: Record<NotificationDestination['name'], string> = {
+  contact: 'Contact Us',
+  offers: 'Start Investing',
+  'profile.accreditation': 'Provide info',
+  'investment.timeline': 'See More Details',
+  'profile.wallet': 'See More Details',
+  'profile.account': 'See More Details',
+  notifications: 'More Info',
+};
+
 /** The URL for a destination: the host resolver first, then the configured links. */
 export function getNotificationDestinationHref(destination: NotificationDestination): string {
   try {
@@ -169,19 +180,6 @@ export class NotificationFormatter {
       tagBackground = 'red-light';
     }
 
-    let buttonText = 'More Info';
-    if (kycDeclined || isFundsFailed) {
-      buttonText = 'Contact Us';
-    } else if (accreditationDeclined || accreditationExpired) {
-      buttonText = 'Provide info';
-    } else if (isStart) {
-      buttonText = 'Start Investing';
-    } else if (isNotificationInvestment || isNotificationProfile || isNotificationWallet) {
-      buttonText = 'See More Details';
-    } else if (isNotificationDocument) {
-      buttonText = 'Review Document';
-    }
-
     const tagText = isNotificationProfile
       ? 'Investment Profile'
       : isNotificationUser
@@ -205,7 +203,7 @@ export class NotificationFormatter {
       isStart,
       isFundsFailed,
       tagBackground,
-      buttonText,
+      buttonText: DESTINATION_BUTTON_TEXT[destination.name],
       tagText,
       isUnread,
       destination,

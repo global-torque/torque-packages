@@ -75,6 +75,19 @@ describe('NotificationFormatter', () => {
     expect(new NotificationFormatter(notification).format().destination).toEqual(destination);
   });
 
+  it.each([
+    ['a profile update of a new user', withFields('profile_update', { object_id: 55, profile: { ID: 55, kyc_status: 'new' } }, 'profile'), 'profile.account', 'See More Details'],
+    ['a new user on a general update', withFields('general', { profile: { kyc_status: 'new' } }), 'offers', 'Start Investing'],
+    ['a new user with declined KYC', withFields('profile_update', { object_id: 55, kyc_status: 'declined', profile: { ID: 55, kyc_status: 'new' } }, 'profile'), 'contact', 'Contact Us'],
+    ['expired accreditation', withFields('profile_update', { object_id: 55, accreditation_status: 'expired' }, 'profile'), 'profile.accreditation', 'Provide info'],
+    ['expired accreditation without a profile', withFields('investment_update', { object_id: 123, accreditation_status: 'expired' }), 'notifications', 'More Info'],
+    ['an investment without a profile', withFields('investment_update', { object_id: 123 }), 'notifications', 'More Info'],
+    ['a document', withFields('document_update', { object_id: 7, profile: { ID: 55, kyc_status: 'new' } }), 'notifications', 'More Info'],
+  ])('labels the button of %s after the screen it opens', (_, notification, destination, buttonText) => {
+    const formatted = new NotificationFormatter(notification).format();
+    expect([formatted.destination.name, formatted.buttonText]).toEqual([destination, buttonText]);
+  });
+
   it('builds the link from the host resolver and falls back to configured links', () => {
     const notification = withFields('wallet_update', { object_id: 456, profile_id: 55 });
 

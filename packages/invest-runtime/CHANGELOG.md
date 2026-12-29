@@ -4,7 +4,7 @@
 
 - `useProfilesStore` logs out only when loading the user returns 401 or 404 (user not found). A server, network or other HTTP error no longer signs the user out.
 - Type the `loadUserProfiles` and `loadInvestment` adapter ports as `Promise<unknown>`. Their callers only await them, so hosts can return their repository calls without a cast.
-- The native push parser reads a malformed `data.object_id`, such as `"0123"`, as empty (`0`), the way the inbox formatter does, so `fields.object_id` still decides and a push opens what the inbox opens.
+- The native push parser rejects a full record whose `data.object_id` or `fields.object_id` is malformed, such as `"0123"`, or whose two IDs differ. A push tap that has no screen of its own now uses a valid `notification_id` from the payload to look the record up in the inbox, also when the full record was parsed.
 
 ## 0.5.7 - 2026-12-25
 

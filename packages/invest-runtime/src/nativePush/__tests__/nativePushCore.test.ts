@@ -273,17 +273,20 @@ describe('nativePushCore', () => {
     }
   });
 
-  it('reads a malformed data.object_id as empty, as the inbox formatter does', () => {
-    const withObjectIds = (dataObjectId: unknown, fieldsObjectId: unknown) => parseNativePushNotificationPayload({
+  it.each([
+    // data.object_id, fields.object_id, parsed ID (null: rejected)
+    [55, 55, 55], ['55', 55, 55], [55, '55', 55], ['55', undefined, 55], [55, 0, 55], [55, '', 55],
+    [0, 123, 0], ['0', undefined, 0], ['', 123, 0],
+    [undefined, 123, null], [null, 123, null],
+    ['0123', 123, null], ['12a', undefined, null], [-1, 123, null], [1.5, undefined, null], [2 ** 53, undefined, null],
+    [123, '0123', null], [0, 'abc', null], [124, 123, null], ['124', 123, null],
+  ])('reads object IDs data=%s fields=%s as %s', (dataObjectId, fieldsObjectId, expected) => {
+    const result = parseNativePushNotificationPayload({
       ...validNotification,
       data: { ...validNotification.data, object_id: dataObjectId, fields: { ...validNotification.data.fields, object_id: fieldsObjectId } },
     });
 
-    const malformed = withObjectIds('0123', 123);
-    expect(malformed.ok && malformed.notification.data).toMatchObject({ object_id: 0, fields: { object_id: 123 } });
-    const canonical = withObjectIds('55', undefined);
-    expect(canonical.ok && canonical.notification.data.object_id).toBe(55);
-    expect(withObjectIds(undefined, 123).ok).toBe(false);
+    expect(result.ok ? result.notification.data.object_id : null).toBe(expected);
   });
 
   it('rejects partial payloads and selects foreground refresh behavior', () => {
