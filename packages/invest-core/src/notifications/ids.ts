@@ -15,3 +15,15 @@ export function toNotificationId(value: unknown): number | undefined {
 export function isEmptyNotificationId(value: unknown): boolean {
   return value === undefined || value === null || value === 0 || value === '' || value === '0';
 }
+
+/**
+ * The record's object ID from `data.object_id` and `data.fields.object_id`. `undefined` means
+ * that both are empty. `null` means that one is malformed or that they differ, so nobody can
+ * tell what the record is about.
+ */
+export function readNotificationObjectId(dataValue: unknown, fieldsValue: unknown): number | null | undefined {
+  const values = [fieldsValue, dataValue].filter(value => !isEmptyNotificationId(value));
+  const ids = values.map(toNotificationId);
+  if (ids.includes(undefined) || new Set(ids).size > 1) return null;
+  return ids[0];
+}

@@ -7,7 +7,7 @@ import type {
   NotificationDestination,
 } from '@global-torque/domain-types/notificationsTypes';
 import { assertNotificationShareFields } from '@global-torque/invest-core/notifications/shareFields';
-import { isEmptyNotificationId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
+import { isEmptyNotificationId, readNotificationObjectId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
 import { reportError } from '@global-torque/invest-runtime/error/errorReporting';
 
 /** Builds a host URL for a destination. Returns undefined to use the configured links. */
@@ -18,17 +18,6 @@ let destinationHrefResolver: NotificationDestinationHrefResolver | undefined;
 /** A host registers its resolver here, so its route registry owns notification URLs. */
 export function setNotificationDestinationHrefResolver(resolver: NotificationDestinationHrefResolver | undefined): void {
   destinationHrefResolver = resolver;
-}
-
-/**
- * The record's object ID, from `data.object_id` or `data.fields.object_id`. Older
- * records carry only the second one. `null` means that the two name different objects.
- */
-function recordObjectId(fieldsValue: unknown, dataValue: unknown): number | null | undefined {
-  const dataId = toNotificationId(dataValue);
-  if (isEmptyNotificationId(fieldsValue)) return dataId;
-  const fieldsId = toNotificationId(fieldsValue);
-  return fieldsId && dataId && fieldsId !== dataId ? null : fieldsId;
 }
 
 /**
@@ -58,12 +47,13 @@ function profileRecordId(namedId: number | null | undefined, objectId: number | 
 /**
  * Chooses where a notification action leads. The order matters: a failed funding
  * on a wallet goes to Contact, not to the wallet. Without a valid ID the action
- * opens Notifications rather than a guessed screen.
+ * opens Notifications rather than a guessed screen. A malformed or
+ * conflicting object ID stops only the screens that take their ID from it.
  */
 export function selectNotificationDestination(notification: INotification): NotificationDestination {
   const type = (notification?.type || '').toLowerCase();
   const fields = notification?.data?.fields ?? ({} as INotificationDataFields);
-  const objectId = recordObjectId(fields.object_id, notification?.data?.object_id);
+  const objectId = readNotificationObjectId(notification?.data?.object_id, fields.object_id);
   const namedId = namedProfileId(fields);
   const profileId = namedId ?? undefined;
   const isInvestment = type.includes('investment');

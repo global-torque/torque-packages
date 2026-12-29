@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
-import { parseNativePushNotificationPayload } from '@global-torque/invest-runtime/native-push/core';
+import { parseNativePushNotificationPayload, resolveNativePushTapHref } from '@global-torque/invest-runtime/native-push/core';
 
 const list = vi.hoisted(() => vi.fn());
 vi.mock('@global-torque/invest-runtime/application-context', () => ({
@@ -59,4 +59,86 @@ it.each([
   expect(fromInbox.buttonText).toBe(buttonText);
   expect(fromLive.buttonHref).toBe(fromInbox.buttonHref);
   expect(new NotificationFormatter(push.notification).format().buttonHref).toBe(fromInbox.buttonHref);
+});
+
+const format = (value: unknown) => new NotificationFormatter(value as INotification).format().buttonHref;
+const fallback = '/inbox?tab=all#top';
+const tap = (notification: INotification, lookupId?: unknown, formatHref: (value: unknown) => string = format) => {
+  const inboxHref = format(record('document', 'filer', 1, {}));
+  return resolveNativePushTapHref(
+    { data: { notification: JSON.stringify(notification), notification_id: lookupId } },
+    (value) => {
+      const href = formatHref(value);
+      return href === inboxHref ? fallback : href;
+    },
+    fallback,
+  );
+};
+const lookup = '/inbox?tab=all&notification_id=9101#top';
+
+it.each([
+  ['a valid record', record('wallet', 'wallet', 456, { profile }), '9101', /\/profile\/55\/wallet$/],
+  ['a record that names no screen', record('document', 'filer', 8, { profile }), '9101', lookup],
+  ['a record that names no screen and an ID of another record', record('document', 'filer', 8, { profile }), '9102', fallback],
+  ['a record that names no screen and a malformed lookup ID', record('document', 'filer', 8, { profile }), '09101', fallback],
+  ['conflicting profile IDs', record('wallet', 'wallet', 456, { profile, profile_id: 66 }), '9101', lookup],
+  ['a malformed object ID', record('investment', 'investment', '0123' as never, { profile, object_id: 123 }), '9101', lookup],
+  ['a malformed object ID and no lookup ID', record('investment', 'investment', '0123' as never, { profile, object_id: 123 }), undefined, fallback],
+  ['different investment IDs', record('investment', 'investment', 124, { profile, object_id: 123 }), '9101', lookup],
+  ['different investment IDs and no lookup ID', record('investment', 'investment', 124, { profile, object_id: 123 }), undefined, fallback],
+  ['different wallet IDs', record('wallet', 'wallet', 457, { profile, object_id: 456 }), '9101', lookup],
+  ['different wallet IDs and no lookup ID', record('wallet', 'wallet', 457, { profile, object_id: 456 }), undefined, /\/profile\/55\/wallet$/],
+  ['failed funding, different IDs and no lookup ID', record('wallet', 'wallet', 457, { profile, object_id: 456, funding_status: 'failed' }), undefined, /\/contact-us$/],
+  ['a malformed ID of its own', { ...record('wallet', 'wallet', 456, { profile }), id: '09101' as never }, '9101', lookup],
+  ['a malformed ID of its own and no lookup ID', { ...record('wallet', 'wallet', 456, { profile }), id: '09101' as never }, undefined, /\/profile\/55\/wallet$/],
+  ['an ID of its own that is not a number', { ...record('wallet', 'wallet', 456, { profile }), id: 'bad' as never }, undefined, /\/profile\/55\/wallet$/],
+  ['an empty ID of its own', { ...record('wallet', 'wallet', 456, { profile }), id: '' as never }, undefined, /\/profile\/55\/wallet$/],
+])('routes a push tap with %s', (_, notification, lookupId, expected) => {
+  const href = tap(notification, lookupId);
+  if (typeof expected === 'string') expect(href).toBe(expected);
+  else expect(href).toMatch(expected);
+});
+
+it('looks a record up when the host cannot format it, and an ID-only push', () => {
+  const broken = () => {
+    throw new Error('bad record');
+  };
+  expect(tap(record('wallet', 'wallet', 456, { profile }), '9101', broken)).toBe(lookup);
+  expect(resolveNativePushTapHref({ data: { notification_id: '9101' } }, format, fallback)).toBe(lookup);
+});
+
+it('reads push data that was encoded more than once', () => {
+  const twice = (value: unknown) => ({ data: JSON.stringify(JSON.stringify(value)) });
+  expect(resolveNativePushTapHref(twice({ notification_id: '9101' }), format, fallback)).toBe(lookup);
+  expect(resolveNativePushTapHref(twice(record('wallet', 'wallet', 456, { profile })), format, fallback)).toMatch(/\/profile\/55\/wallet$/);
+});
+
+// The backend always writes `data.object_id`, so a record without it is not covered here.
+it('sends a push without a lookup ID and an inbox button to the same screen for every ID and event', () => {
+  const ids = [0, '', '0', 55, '55', 66, '066', 'bad', -1, 1.5, true];
+  const named = [{}, { profile: { ID: 55 } }, { profile_id: '66' }, { profile: { ID: 55, id: 66 } }, { profile: { ID: 'bad' } }];
+  const events = [{}, { kyc_status: 'declined' }, { funding_status: 'failed' }, { accreditation_status: 'expired' }];
+  const mismatches: string[] = [];
+  for (const type of ['investment', 'wallet', 'profile', 'document', 'general']) {
+    for (const obj of ['profile', 'wallet']) {
+      for (const dataId of ids) for (const fieldsId of [undefined, null, ...ids]) for (const name of named) for (const event of events) {
+        const notification = record(type, obj, dataId as number, { ...name, ...event, object_id: fieldsId });
+        const inbox = format(notification);
+        const push = resolveNativePushTapHref({ data: { notification: JSON.stringify(notification) } }, format, format(record('document', 'filer', 1, {})));
+        if (push !== inbox) mismatches.push(JSON.stringify([notification.data, inbox, push]));
+      }
+    }
+  }
+  expect(mismatches).toEqual([]);
+});
+
+it('updates the button of a cached record when only its object changes', () => {
+  const inbox = useNotifications();
+  const button = () => inbox.formattedNotifications[0];
+
+  inbox.updateNotificationsData(record('profile', 'wallet', 55, {}));
+  expect(button().buttonHref).toMatch(/\/notifications$/);
+  inbox.updateNotificationsData(record('profile', 'profile', 55, {}));
+  expect(button().buttonHref).toMatch(/\/profile\/55\/account$/);
+  expect(button().buttonText).toBe('See More Details');
 });

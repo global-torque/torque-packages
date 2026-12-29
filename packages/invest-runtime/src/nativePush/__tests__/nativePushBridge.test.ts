@@ -1942,40 +1942,6 @@ describe("nativePushBridge", () => {
     expect(window.location.assign).toHaveBeenCalledWith(expected);
   });
 
-  it.each([
-    ["a record that names a screen", {}, () => "/dashboard/profile/55/wallet", "9101", "/dashboard/profile/55/wallet"],
-    ["a malformed object ID", { object_id: "0123" }, () => "/dashboard/profile/55/wallet", "9101", "/dashboard/notifications?notification_id=9101"],
-    ["conflicting object IDs", { object_id: 457 }, () => "/dashboard/profile/55/wallet", "9101", "/dashboard/notifications?notification_id=9101"],
-    ["conflicting object IDs without a lookup ID", { object_id: 457 }, () => "/dashboard/profile/55/wallet", undefined, "/dashboard/notifications"],
-    ["a record that names no screen", {}, () => "/dashboard/notifications", "9101", "/dashboard/notifications?notification_id=9101"],
-    ["a record that names no screen and a bad lookup ID", {}, () => "/dashboard/notifications", "09101", "/dashboard/notifications"],
-    ["a formatter failure", {}, () => { throw new Error("bad record"); }, "9101", "/dashboard/notifications?notification_id=9101"],
-  ])("opens the right page on a tap with %s", async (_, data, formatNotificationHref, lookupId, expected) => {
-    const { bridge, runtimeAdapters, runtimeConfig } = await importBridgeWithFreshConfig();
-    setUserApiUrl(runtimeConfig);
-    runtimeAdapters.configureInvestRuntimeAdapters({
-      notifications: {
-        updateNotificationsData: vi.fn(),
-        refreshNotifications: vi.fn(),
-        formatNotificationHref,
-        fallbackHref: () => "/dashboard/notifications",
-      },
-    });
-    await bridge.requestNativePushPermissionConsent();
-
-    hoisted.listeners.notificationActionPerformed?.[0]?.({
-      notification: {
-        id: "tap-1",
-        data: {
-          notification: JSON.stringify({ ...validNotification, data: { ...validNotification.data, ...data } }),
-          ...(lookupId ? { notification_id: lookupId } : {}),
-        },
-      },
-    });
-
-    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith(expected);
-  });
-
   it("routes notification taps through the configured dashboard destination", async () => {
     const { bridge, runtimeAdapters, runtimeConfig } =
       await importBridgeWithFreshConfig();

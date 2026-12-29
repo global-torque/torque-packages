@@ -70,6 +70,8 @@ describe('NotificationFormatter', () => {
     ['a profile whose ID is only on data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 55, fields: { type: 'profile_update' } } }), { name: 'profile.account', params: { profileId: 55 } }],
     ['a profile with different IDs on fields and data', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 55, profile_id: 55 } } }), { name: 'notifications' }],
     ['a wallet of profile 55 with different object IDs', createNotification({ type: 'wallet_update', data: { obj: 'wallet', object_id: 457, fields: { type: 'wallet_update', object_id: 456, profile_id: 55 } } }), { name: 'profile.wallet', params: { profileId: 55 } }],
+    ['an investment with a malformed ID on data', createNotification({ type: 'investment_update', data: { obj: 'investment', object_id: '0123' as never, fields: { type: 'investment_update', object_id: 123, profile_id: 55 } } }), { name: 'notifications' }],
+    ['a profile with a malformed ID on fields', createNotification({ type: 'profile_update', data: { obj: 'profile', object_id: 66, fields: { type: 'profile_update', object_id: 'bad' as never, profile: { ID: 55 } as never } } }), { name: 'notifications' }],
     ['an investment with different IDs on fields and data', createNotification({ type: 'investment_update', data: { obj: 'investment', object_id: 124, fields: { type: 'investment_update', object_id: 123, profile_id: 55 } } }), { name: 'notifications' }],
   ])('sends %s to one destination', (_, notification, destination) => {
     expect(new NotificationFormatter(notification).format().destination).toEqual(destination);
@@ -78,6 +80,7 @@ describe('NotificationFormatter', () => {
   it.each([
     ['a profile update of a new user', withFields('profile_update', { object_id: 55, profile: { ID: 55, kyc_status: 'new' } }, 'profile'), 'profile.account', 'See More Details'],
     ['a new user on a general update', withFields('general', { profile: { kyc_status: 'new' } }), 'offers', 'Start Investing'],
+    ['declined KYC with conflicting object IDs', createNotification({ type: 'investment', data: { obj: 'investment', object_id: 124, fields: { type: 'investment', object_id: 123, profile_id: 55, kyc_status: 'declined' } } }), 'contact', 'Contact Us'],
     ['a new user with declined KYC', withFields('profile_update', { object_id: 55, kyc_status: 'declined', profile: { ID: 55, kyc_status: 'new' } }, 'profile'), 'contact', 'Contact Us'],
     ['expired accreditation', withFields('profile_update', { object_id: 55, accreditation_status: 'expired' }, 'profile'), 'profile.accreditation', 'Provide info'],
     ['expired accreditation without a profile', withFields('investment_update', { object_id: 123, accreditation_status: 'expired' }), 'notifications', 'More Info'],
