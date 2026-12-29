@@ -26,8 +26,7 @@ export function setNotificationDestinationHrefResolver(resolver: NotificationDes
  * may stand in for it.
  */
 function namedProfileId(fields: INotificationDataFields): number | null | undefined {
-  const profile = fields.profile as { ID?: unknown; id?: unknown } | undefined;
-  const values = [profile?.ID, profile?.id, fields.profile_id].filter(value => !isEmptyNotificationId(value));
+  const values = [fields.profile?.ID, fields.profile?.id, fields.profile_id].filter(value => !isEmptyNotificationId(value));
   const ids = values.map(toNotificationId);
   if (ids.some(id => id === undefined)) return null;
   if (new Set(ids).size > 1) return null;

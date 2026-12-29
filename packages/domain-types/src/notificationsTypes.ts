@@ -18,6 +18,12 @@ export interface INotificationToken {
   balance_type?: 'rwa_asset' | 'tradable_crypto';
 }
 
+/** The profile inside a notification. Producers send only some of its fields, often just `ID`. */
+export interface INotificationProfile extends Partial<Omit<IProfileIndividual, 'id'>> {
+  ID?: number | string;
+  id?: number | string;
+}
+
 export interface INotificationDataFields {
   kyc_status?: InvestKycTypes;
   accreditation_status?: AccreditationTypes;
@@ -30,10 +36,11 @@ export interface INotificationDataFields {
   balance?: number;
   inc_balance?: number;
   out_balance?: number;
-  profile?: IProfileIndividual;
+  profile?: INotificationProfile;
   confirmed_shares?: string;
   subscribed_shares?: string;
-  type: string;
+  /** Some producers send the type only on the record itself. */
+  type?: string;
   transaction_tx?: string | null;
   submission_status?: string | null;
   created_at?: string;
@@ -50,7 +57,7 @@ export interface INotificationDataFields {
     effect_kind?: string;
     effect_index?: number | string;
   } | null;
-  profile_id?: number | null;
+  profile_id?: number | string | null;
   block_number?: number | null;
   block_timestamp?: string | null;
   block_hash?: string | null;
@@ -83,7 +90,8 @@ export interface INotificationDataFields {
 
 interface INotificationData {
   obj: string;
-  object_id: number;
+  /** Always set on new records. Older ones can have it only in `fields.object_id`. */
+  object_id?: number | string | null;
   fields: INotificationDataFields;
 }
 

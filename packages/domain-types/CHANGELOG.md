@@ -4,6 +4,7 @@
 
 - Add `NotificationDestination` and `IFormattedNotification.destination`. **Breaking:** remove the unused `IFormattedNotification.buttonTo`, `objectId` and `profileId`.
 - Type `IPlaidLinkExchange.accounts` as `IPlaidBankAccountSummary[]`, as in the OpenAPI `wallet_swaggerBankAccountSummary`. `mask`, `subtype` and `official_name` can be `null`.
+- Notification input types match the real records. `fields.profile` is the new partial `INotificationProfile`, `fields.type` is optional, `fields.profile_id` can be a string, and `data.object_id` can be a string or missing. Code that reads these fields as complete values must check them first.
 - Add optional `turnkey_policy_time` to `IEvmWalletAuthorizeStartResponse`, as in the OpenAPI `evm_WalletAuthorizationStartResponse`.
 
 ## 0.5.7 - 2026-12-25
