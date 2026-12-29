@@ -418,6 +418,16 @@ function withLookupId(href: string, id: string): string {
   return `${path}?${params}${hash}`;
 }
 
+/** The own ID of a record that misses required fields. The payload's own `id` is the push message ID. */
+function readIncompleteRecordId(payload: unknown): number | undefined {
+  const [, ...candidates] = collectPayloadCandidates(payload);
+  return candidates
+    .filter(isRecord)
+    .filter(candidate => normalizeNotificationData(candidate.data) ?? normalizeNotificationData(candidate))
+    .map(candidate => toNotificationId(candidate.id))
+    .find(id => id !== undefined);
+}
+
 /**
  * The URL of a push tap. A valid record opens its own screen. When it names none, or its IDs are
  * not valid, the inbox looks the record up by `notification_id`. Without that ID the tap opens
@@ -434,10 +444,11 @@ export function resolveNativePushTapHref(
     && toNotificationId(data.notification_id) !== undefined
     ? data.notification_id
     : undefined;
-  // An ID that names another record must not replace the one in the payload.
-  const lookupId = result.ok && suppliedId !== String(result.notification.id) ? undefined : suppliedId;
-  const lookupHref = lookupId ? withLookupId(fallback, lookupId) : fallback;
   const record = result.ok ? result.notification : result.unverifiedRecord;
+  const recordId = isRecord(record) ? toNotificationId(record.id) : readIncompleteRecordId(payload);
+  // A lookup ID that names another record must not replace the one in the payload.
+  const lookupId = recordId === undefined || suppliedId === String(recordId) ? suppliedId : undefined;
+  const lookupHref = lookupId ? withLookupId(fallback, lookupId) : fallback;
 
   if (!record || (!result.ok && lookupId)) return lookupHref;
   try {

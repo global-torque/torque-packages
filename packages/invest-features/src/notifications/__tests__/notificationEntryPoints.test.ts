@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
-import type { INotification } from '@global-torque/domain-types/notificationsTypes';
+import type { INotification, INotificationDataFields } from '@global-torque/domain-types/notificationsTypes';
 import { parseNativePushNotificationPayload, resolveNativePushTapHref } from '@global-torque/invest-runtime/native-push/core';
 
 const list = vi.hoisted(() => vi.fn());
@@ -15,13 +15,18 @@ import { NotificationFormatter } from '../notificationFormatter.ts';
 import { useNotifications } from '../useNotifications.ts';
 
 const profile = { ID: 55 };
-const record = (type: string, obj: string, objectId: number, fields: Record<string, unknown>): INotification => ({
+const record = (
+  type: string,
+  obj: string,
+  objectId: INotification['data']['object_id'],
+  fields: Omit<INotificationDataFields, 'kyc_status' | 'accreditation_status' | 'object_id'> & Record<string, unknown>,
+): INotification => ({
   id: 9101,
   user_id: 10,
   content: 'Update',
   status: 'unread',
   type,
-  data: { obj, object_id: objectId, fields: { object_id: objectId, ...fields } } as unknown as INotification['data'],
+  data: { obj, object_id: objectId, fields: { object_id: objectId, ...fields } as INotificationDataFields },
   created_at: '2026-12-28T00:00:00Z',
   updated_at: '2026-12-28T00:00:00Z',
 });
@@ -82,13 +87,18 @@ it.each([
   ['a record that names no screen and an ID of another record', record('document', 'filer', 8, { profile }), '9102', fallback],
   ['a record that names no screen and a malformed lookup ID', record('document', 'filer', 8, { profile }), '09101', fallback],
   ['conflicting profile IDs', record('wallet', 'wallet', 456, { profile, profile_id: 66 }), '9101', lookup],
-  ['a malformed object ID', record('investment', 'investment', '0123' as never, { profile, object_id: 123 }), '9101', lookup],
-  ['a malformed object ID and no lookup ID', record('investment', 'investment', '0123' as never, { profile, object_id: 123 }), undefined, fallback],
+  ['a malformed object ID', record('investment', 'investment', '0123', { profile, object_id: 123 }), '9101', lookup],
+  ['a malformed object ID and no lookup ID', record('investment', 'investment', '0123', { profile, object_id: 123 }), undefined, fallback],
   ['different investment IDs', record('investment', 'investment', 124, { profile, object_id: 123 }), '9101', lookup],
   ['different investment IDs and no lookup ID', record('investment', 'investment', 124, { profile, object_id: 123 }), undefined, fallback],
   ['different wallet IDs', record('wallet', 'wallet', 457, { profile, object_id: 456 }), '9101', lookup],
   ['different wallet IDs and no lookup ID', record('wallet', 'wallet', 457, { profile, object_id: 456 }), undefined, /\/profile\/55\/wallet$/],
   ['failed funding, different IDs and no lookup ID', record('wallet', 'wallet', 457, { profile, object_id: 456, funding_status: 'failed' }), undefined, /\/contact-us$/],
+  ['different investment IDs and an ID of another record', record('investment', 'investment', 124, { profile, object_id: 123 }), '9102', fallback],
+  ['a malformed object ID and an ID of another record', record('investment', 'investment', 'invalid', { profile, object_id: 123 }), '9102', fallback],
+  ['different wallet IDs and an ID of another record', record('wallet', 'wallet', 457, { profile, object_id: 456 }), '9102', /\/profile\/55\/wallet$/],
+  ['no data.object_id', record('wallet', 'wallet', undefined, { profile, object_id: 456 }), '9101', lookup],
+  ['no data.object_id and an ID of another record', record('wallet', 'wallet', undefined, { profile, object_id: 456 }), '9102', fallback],
   ['a malformed ID of its own', { ...record('wallet', 'wallet', 456, { profile }), id: '09101' as never }, '9101', lookup],
   ['a malformed ID of its own and no lookup ID', { ...record('wallet', 'wallet', 456, { profile }), id: '09101' as never }, undefined, /\/profile\/55\/wallet$/],
   ['an ID of its own that is not a number', { ...record('wallet', 'wallet', 456, { profile }), id: 'bad' as never }, undefined, /\/profile\/55\/wallet$/],
@@ -107,6 +117,16 @@ it('looks a record up when the host cannot format it, and an ID-only push', () =
   expect(resolveNativePushTapHref({ data: { notification_id: '9101' } }, format, fallback)).toBe(lookup);
 });
 
+it('ignores a lookup ID only when the push holds a record with another ID', () => {
+  const { data } = record('wallet', 'wallet', undefined, { profile, object_id: 456 });
+  const open = (payload: unknown) => resolveNativePushTapHref(payload, format, fallback);
+
+  expect(open({ data: { ...data, id: '9102', notification_id: '9101' } })).toBe(fallback);
+  // Here `id` is the ID of the push message or some other value, not a record.
+  expect(open({ id: '1767016348000000', data: { ...data, notification_id: '9101' } })).toBe(lookup);
+  expect(open({ data: { id: '5', notification_id: '9101' } })).toBe(lookup);
+});
+
 it('reads push data that was encoded more than once', () => {
   const twice = (value: unknown) => ({ data: JSON.stringify(JSON.stringify(value)) });
   expect(resolveNativePushTapHref(twice({ notification_id: '9101' }), format, fallback)).toBe(lookup);
@@ -122,7 +142,7 @@ it('sends a push without a lookup ID and an inbox button to the same screen for 
   for (const type of ['investment', 'wallet', 'profile', 'document', 'general']) {
     for (const obj of ['profile', 'wallet']) {
       for (const dataId of ids) for (const fieldsId of [undefined, null, ...ids]) for (const name of named) for (const event of events) {
-        const notification = record(type, obj, dataId as number, { ...name, ...event, object_id: fieldsId });
+        const notification = record(type, obj, dataId as INotification['data']['object_id'], { ...name, ...event, object_id: fieldsId });
         const inbox = format(notification);
         const push = resolveNativePushTapHref({ data: { notification: JSON.stringify(notification) } }, format, format(record('document', 'filer', 1, {})));
         if (push !== inbox) mismatches.push(JSON.stringify([notification.data, inbox, push]));
