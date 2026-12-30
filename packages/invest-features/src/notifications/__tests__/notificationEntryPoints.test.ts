@@ -117,14 +117,110 @@ it('looks a record up when the host cannot format it, and an ID-only push', () =
   expect(resolveNativePushTapHref({ data: { notification_id: '9101' } }, format, fallback)).toBe(lookup);
 });
 
-it('ignores a lookup ID only when the push holds a record with another ID', () => {
-  const { data } = record('wallet', 'wallet', undefined, { profile, object_id: 456 });
-  const open = (payload: unknown) => resolveNativePushTapHref(payload, format, fallback);
+const without = (value: Record<string, unknown>, key: string) => (
+  Object.fromEntries(Object.entries(value).filter(([name]) => name !== key))
+);
 
-  expect(open({ data: { ...data, id: '9102', notification_id: '9101' } })).toBe(fallback);
-  // Here `id` is the ID of the push message or some other value, not a record.
+const inbox = format(record('document', 'filer', 1, {}));
+const full = record('investment', 'investment', 123, { profile }) as unknown as Record<string, unknown>;
+const brokenValues = [null, '', 'broken', 0, [], {}, { toString: null, valueOf: null }, [{ toString: null, valueOf: null }]];
+
+// Every way to lose or break one field of the record, except its own ID.
+const brokenRecords = () => {
+  const data = full.data as Record<string, unknown>;
+  const records: Array<[string, Record<string, unknown>]> = [];
+  for (const [place, holder] of [['record', full], ['data', data], ['fields', data.fields as Record<string, unknown>]] as const) {
+    const put = (value: Record<string, unknown>) => {
+      if (place === 'record') return value;
+      return { ...full, data: place === 'data' ? value : { ...data, fields: value } };
+    };
+    for (const key of Object.keys(holder).filter(name => !(place === 'record' && name === 'id'))) {
+      records.push([`no ${place}.${key}`, put(without(holder, key))]);
+      for (const value of brokenValues) records.push([`${place}.${key} ${JSON.stringify(value)}`, put({ ...holder, [key]: value })]);
+    }
+  }
+  // Only the ID and one more field are left.
+  for (const key of Object.keys(without(full, 'id'))) records.push([`only ${key}`, { id: 9101, [key]: full[key] }]);
+  return records;
+};
+const shapes: Array<[string, (value: Record<string, unknown>) => Record<string, unknown>]> = [
+  ...['notification', 'notificationPayload', 'notification_payload', 'notification_payload_json', 'native_push_notification', 'payload', 'raw']
+    .map(key => [key, (value: Record<string, unknown>) => ({ [key]: JSON.stringify(value) })] as [string, (value: Record<string, unknown>) => Record<string, unknown>]),
+  ['flat', value => (value.data === undefined ? value : { ...value, data: JSON.stringify(value.data) })],
+];
+
+// A push is a record as soon as it has its own ID, whatever else in it is broken.
+it('never opens another record, and still looks its own one up, whatever field is broken', () => {
+  const wrong: string[] = [];
+  for (const [shape, build] of shapes) for (const [name, value] of brokenRecords()) {
+    const open = (id: string) => resolveNativePushTapHref({ data: { ...build(value), notification_id: id } }, format, inbox);
+    if (open('9102').includes('notification_id')) wrong.push(`${shape}, ${name}: opens 9102`);
+    if (!/notification_id=9101|\/profile\/55\/|\/contact-us|\/offers/.test(open('9101'))) wrong.push(`${shape}, ${name}: ${open('9101')}`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+it('does not look another record up when the own ID is malformed', () => {
+  const wrong: string[] = [];
+  for (const [shape, build] of shapes) for (const id of ['09101', '9101.5', '9101.999999999999999', '9102e0', 'broken', -1, true, [], { toString: null, valueOf: null }]) {
+    // Without `obj` the record names no screen, so only the lookup is left.
+    const href = resolveNativePushTapHref({ data: { ...build({ ...full, id, data: {} }), notification_id: '9102' } }, format, inbox);
+    if (href !== inbox) wrong.push(`${shape}, ${JSON.stringify(id)}: ${href}`);
+  }
+  expect(wrong).toEqual([]);
+});
+
+it('opens the record of the push when the values around it have an ID of their own', () => {
+  const push = { id: 'event-5', type: 'push', status: 'sent', notification: JSON.stringify(full) };
+  for (const id of ['9101', undefined]) {
+    expect(resolveNativePushTapHref({ id: '5', data: { ...push, notification_id: id } }, format, inbox)).toBe(format(full));
+  }
+});
+
+it('does not take the title and text of the push for a record', () => {
+  const push = { ...without(full, 'data'), notification: { title: 'Update', body: 'Text' }, notification_id: '9102' };
+  expect(resolveNativePushTapHref({ data: push }, format, inbox)).toBe(inbox);
+});
+
+it.each(['payload', 'raw', 'notification'])('does not look another record up when only the ID is left in %s', (key) => {
+  const open = (id: string) => resolveNativePushTapHref({ data: { [key]: '{"id":9101}', notification_id: id } }, format, fallback);
+  expect(open('9102')).toBe(fallback);
+  expect(open('9101')).toBe(lookup);
+});
+
+it('opens the inbox when the push holds two records with different malformed IDs', () => {
+  const push = { notification: JSON.stringify({ ...full, id: 'one' }), payload: JSON.stringify({ ...full, id: 'two' }) };
+  expect(resolveNativePushTapHref({ data: push }, format, inbox)).toBe(inbox);
+});
+
+it('opens the inbox when the push holds two different records, complete or broken', () => {
+  const wrong: string[] = [];
+  const other = { ...full, id: 9102 };
+  for (const [first, buildFirst] of shapes) for (const [second, buildSecond] of shapes.filter(([name]) => name !== first)) {
+    for (const [name, value] of [['complete', full], ['no status', without(full, 'status')], ['no data', without(full, 'data')]] as const) {
+      for (const id of ['9101', '9102', undefined]) {
+        const href = resolveNativePushTapHref({ data: { ...buildFirst(value), ...buildSecond(other), notification_id: id } }, format, inbox);
+        // A broken record around an embedded one cannot be told from ordinary push data.
+        if (first === 'flat' && name !== 'complete') expect(href).toMatch(/\/profile\/55\/|\/notifications$/);
+        else if (href !== inbox) wrong.push(`${first} ${name} and ${second}, ${id}: ${href}`);
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
+});
+
+it('does not take another ID in the push for the ID of a record', () => {
+  const open = (payload: unknown) => resolveNativePushTapHref(payload, format, fallback);
+  const { data } = record('document', 'filer', 8, { profile });
+
+  // The ID of the push message, and an ID next to `notification_id` that belongs to no record.
   expect(open({ id: '1767016348000000', data: { ...data, notification_id: '9101' } })).toBe(lookup);
   expect(open({ data: { id: '5', notification_id: '9101' } })).toBe(lookup);
+  // The message is the record itself, so its ID is the record's ID.
+  const message = { ...record('document', 'filer', 8, { profile }), id: 9102 };
+  const push = { ...message, data: { ...message.data, notification_id: '9101' } };
+  expect(resolveNativePushTapHref(push, format, format(message))).toBe(format(message));
+  expect(open({ notification: { title: 'Update', body: 'Text' }, data: { notification_id: '9101' } })).toBe(lookup);
 });
 
 it('reads push data that was encoded more than once', () => {

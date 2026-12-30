@@ -1,5 +1,5 @@
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
-import { readNotificationObjectId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
+import { isEmptyNotificationId, readNotificationObjectId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
 
 export const NATIVE_PUSH_EXPLAINER_STATE_KEY = 'invest-pro:native-push:explainer-decision';
 export const NATIVE_PUSH_PERMISSION_STATE_KEY = 'invest-pro:native-push:permission-decision';
@@ -70,7 +70,7 @@ function parseObjectCandidate(value: unknown): unknown {
 }
 
 function toFiniteNumber(value: unknown): number | null {
-  if (typeof value === 'string' && !value.trim()) {
+  if ((typeof value === 'string' && !value.trim()) || (typeof value === 'object' && value !== null)) {
     return null;
   }
 
@@ -418,14 +418,38 @@ function withLookupId(href: string, id: string): string {
   return `${path}?${params}${hash}`;
 }
 
-/** The own ID of a record that misses required fields. The payload's own `id` is the push message ID. */
-function readIncompleteRecordId(payload: unknown): number | undefined {
-  const [, ...candidates] = collectPayloadCandidates(payload);
-  return candidates
-    .filter(isRecord)
-    .filter(candidate => normalizeNotificationData(candidate.data) ?? normalizeNotificationData(candidate))
-    .map(candidate => toNotificationId(candidate.id))
-    .find(id => id !== undefined);
+const EMBEDDED_RECORD_KEYS = [
+  'notification',
+  'notificationPayload',
+  'notification_payload',
+  'notification_payload_json',
+  'native_push_notification',
+  'payload',
+  'raw',
+];
+const RECORD_KEYS = ['obj', 'object_id', 'fields', 'content', 'type', 'status', 'user_id', 'created_at', 'updated_at'];
+
+/**
+ * The own IDs of the notification records in the push as text, however broken the rest of a
+ * record is. Without an embedded record the push data can be the record itself. Then its `id`
+ * counts only next to another part of a record: alone it can be the ID of the push message.
+ */
+function readRecordIds(payload: unknown, parsedRecord: unknown): string[] {
+  const message = parseObjectCandidate(payload);
+  if (!isRecord(message)) return [];
+  const data = parseObjectCandidate(message.data);
+  const containers = [message, data].filter(isRecord);
+  const embedded = containers
+    .flatMap(container => EMBEDDED_RECORD_KEYS.map(key => parseObjectCandidate(container[key])))
+    .filter(value => isRecord(value) && value.id !== undefined);
+  const flat = containers.filter(container => (
+    RECORD_KEYS.some(key => container[key] !== undefined) || (container === data && container.data !== undefined)
+  ));
+  const ids = [parsedRecord, ...(embedded.length ? embedded : flat)]
+    .map(value => (isRecord(value) ? value.id : undefined))
+    .filter(id => !isEmptyNotificationId(id))
+    .map(id => (typeof id === 'string' ? id : JSON.stringify(id)).replace(/^0+/, ''));
+  return [...new Set(ids)];
 }
 
 /**
@@ -445,9 +469,11 @@ export function resolveNativePushTapHref(
     ? data.notification_id
     : undefined;
   const record = result.ok ? result.notification : result.unverifiedRecord;
-  const recordId = isRecord(record) ? toNotificationId(record.id) : readIncompleteRecordId(payload);
+  const recordIds = readRecordIds(payload, record);
+  // Nobody can tell which of two records the push is about.
+  if (recordIds.length > 1) return fallback;
   // A lookup ID that names another record must not replace the one in the payload.
-  const lookupId = recordId === undefined || suppliedId === String(recordId) ? suppliedId : undefined;
+  const lookupId = recordIds.every(id => id === suppliedId) ? suppliedId : undefined;
   const lookupHref = lookupId ? withLookupId(fallback, lookupId) : fallback;
 
   if (!record || (!result.ok && lookupId)) return lookupHref;
