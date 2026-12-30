@@ -9,7 +9,7 @@ import type {
   INotification,
 } from '@global-torque/domain-types/notificationsTypes';
 import { useBreakpoints } from '@global-torque/ui-kit/breakpoints';
-import { reportError } from '@global-torque/invest-runtime/error/errorReporting';
+import { reportError, reportOfflineReadError } from '@global-torque/invest-runtime/error/errorReporting';
 import { useInvestApplicationContext } from '@global-torque/invest-runtime/application-context';
 import { createFormatterCache } from '@global-torque/invest-core/repository/formatterCache';
 import { assertNotificationShareFields } from '@global-torque/invest-core/notifications/shareFields';
@@ -100,32 +100,46 @@ export const useNotifications = defineStore('notifications', () => {
     return withActionState(state, operation, () => generation === resetGeneration);
   };
 
-  const loadAll = async () => withCurrentState(getAllState, async (isCurrent) => {
-    const response = await notificationsResource.list();
-    const items = [...response.data] as unknown as INotification[];
-    return isCurrent() ? setFormattedNotifications(items) : items;
-  });
+  type RowsChange = (rows: INotification[]) => INotification[];
+  let latestList = 0;
+  // What changed since the newest list request started. Its answer may not have these changes yet.
+  let changesDuringList: RowsChange[] | null = null;
+
+  const changeRows = (change: RowsChange) => {
+    changesDuringList?.push(change);
+    getAllState.value.data = setFormattedNotifications(change(getAllState.value.data ?? []));
+  };
+
+  /** Loads the list. Only the newest request writes the state. An older one still answers its caller. */
+  const loadAll = async () => {
+    latestList += 1;
+    const id = latestList;
+    const changes: RowsChange[] = [];
+    changesDuringList = changes;
+    try {
+      return await withActionState(getAllState, async (isCurrent) => {
+        const response = await notificationsResource.list();
+        const items = [...response.data] as unknown as INotification[];
+        if (!isCurrent()) return items;
+        return setFormattedNotifications(changes.reduce((rows, change) => change(rows), items));
+      }, () => id === latestList);
+    }
+    finally {
+      if (id === latestList) changesDuringList = null;
+    }
+  };
 
   const markAllAsReadRequest = async () => withCurrentState(markAllAsReadState, async (isCurrent) => {
     await notificationsResource.markAllRead();
     if (!isCurrent()) return;
-    getAllState.value.data = (getAllState.value.data ?? []).map(item => ({ ...item, status: 'read' }));
-    formattedNotifications.value = formattedNotifications.value.map(item => ({
-      ...item,
-      status: 'read',
-      isUnread: false,
-    }));
+    const read = new Set((getAllState.value.data ?? []).map(item => item.id));
+    changeRows(rows => rows.map(item => (read.has(item.id) ? { ...item, status: 'read' } : item)));
   });
 
   const markAsReadByIdRequest = async (id: number) => withCurrentState(markAsReadByIdState, async (isCurrent) => {
     await notificationsResource.markRead({ id });
     if (!isCurrent()) return;
-    getAllState.value.data = (getAllState.value.data ?? []).map(item => (
-      item.id === id ? { ...item, status: 'read' } : item
-    ));
-    formattedNotifications.value = formattedNotifications.value.map(item => (
-      item.id === id ? { ...item, status: 'read', isUnread: false } : item
-    ));
+    changeRows(rows => rows.map(item => (item.id === id ? { ...item, status: 'read' } : item)));
   });
 
   const updateNotificationsData = (notification: INotification) => {
@@ -134,15 +148,17 @@ export const useNotifications = defineStore('notifications', () => {
     } catch {
       return;
     }
-    const formatted = notificationCache.format(notification);
-    const raw = (getAllState.value.data ?? []).filter(item => item.id !== notification.id);
-    getAllState.value.data = [notification, ...raw];
-    const current = formattedNotifications.value.filter(item => item.id !== formatted.id);
-    formattedNotifications.value = [formatted, ...current];
+    changeRows((rows) => {
+      const loaded = rows.find(item => item.id === notification.id);
+      if (loaded && Date.parse(loaded.updated_at) > Date.parse(notification.updated_at)) return rows;
+      return [notification, ...rows.filter(item => item.id !== notification.id)];
+    });
   };
 
   const resetAll = () => {
     resetGeneration += 1;
+    latestList += 1;
+    changesDuringList = null;
     formattedNotifications.value = [];
     notificationCache.clear();
     getAllState.value = createInitialActionState<INotification[]>();
@@ -216,7 +232,8 @@ export const useNotifications = defineStore('notifications', () => {
 
   const loadData = () => {
     if (conditionToLoadAllData.value) {
-      void loadAll();
+      // The state keeps the failure. Explicit callers of `loadAll` still get it themselves.
+      loadAll().catch(error => reportOfflineReadError(error, 'Failed to load notifications', { source: 'notifications', silent: true }));
     }
   };
 

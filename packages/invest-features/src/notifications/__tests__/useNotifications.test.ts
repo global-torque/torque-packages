@@ -8,7 +8,8 @@ const sdk = vi.hoisted(() => ({
   markAllRead: vi.fn(),
   markRead: vi.fn(),
 }));
-const reportError = vi.hoisted(() => vi.fn());
+const { reportError, reportOfflineReadError } = vi.hoisted(() => ({ reportError: vi.fn(), reportOfflineReadError: vi.fn() }));
+const userLoggedIn = ref(true);
 
 vi.mock('@global-torque/invest-runtime/application-context', () => ({
   useInvestApplicationContext: () => ({
@@ -16,12 +17,12 @@ vi.mock('@global-torque/invest-runtime/application-context', () => ({
   }),
 }));
 vi.mock('@global-torque/invest-runtime/session', () => ({
-  useSessionStore: () => ({ userLoggedIn: ref(true) }),
+  useSessionStore: () => ({ userLoggedIn }),
 }));
 vi.mock('@global-torque/ui-kit/breakpoints', () => ({
   useBreakpoints: () => ({ isTablet: ref(false) }),
 }));
-vi.mock('@global-torque/invest-runtime/error/errorReporting', () => ({ reportError }));
+vi.mock('@global-torque/invest-runtime/error/errorReporting', () => ({ reportError, reportOfflineReadError }));
 const getNotificationDestinationHref = vi.hoisted(() => vi.fn(() => '/host/notifications'));
 vi.mock('../notificationFormatter.ts', () => ({
   getNotificationDestinationHref,
@@ -117,6 +118,86 @@ describe('useNotifications', () => {
     expect(store.formattedNotifications.find(item => item.id === 5)?.content).toBe('Replacement');
     expect(store.notificationUserData.map(item => item.id)).toEqual([5]);
     expect(store.unreadNotificationsCount).toBe(1);
+  });
+
+  describe('while the list loads', () => {
+    const pendingList = () => {
+      let resolve!: (rows: INotification[]) => void;
+      let reject!: (error: Error) => void;
+      sdk.list.mockImplementationOnce(() => new Promise((done, fail) => {
+        resolve = rows => done({ data: rows });
+        reject = fail;
+      }));
+      return { resolve: (rows: INotification[]) => resolve(rows), reject: (error: Error) => reject(error) };
+    };
+    const rows = (store: ReturnType<typeof useNotifications>) => (
+      store.formattedNotifications.map(item => `${item.id} ${item.status}`)
+    );
+
+    it('ignores the answer and the failure of an older request', async () => {
+      const store = useNotifications();
+      const [older, failing, newer] = [pendingList(), pendingList(), pendingList()];
+      const requests = [store.loadAll(), store.loadAll(), store.loadAll()];
+      newer.resolve([notification(2), notification(1, { status: 'read' })]);
+      await requests[2];
+      older.resolve([notification(1)]);
+      failing.reject(new Error('503'));
+      await Promise.allSettled(requests);
+
+      expect(rows(store)).toEqual(['2 unread', '1 read']);
+      expect(store.getAllState.error).toBeNull();
+      expect(store.getAllState.loading).toBe(false);
+    });
+
+    it('keeps live updates and confirmed reads that the answer does not have yet', async () => {
+      sdk.list.mockResolvedValueOnce({ data: [notification(1), notification(2)] });
+      const store = useNotifications();
+      await store.loadAll();
+      const list = pendingList();
+      const request = store.loadAll();
+      await store.markAsReadById(1);
+      store.updateNotificationsData(notification(3));
+      list.resolve([notification(1), notification(2)]);
+      await request;
+      expect(rows(store)).toEqual(['3 unread', '1 read', '2 unread']);
+
+      const nextList = pendingList();
+      const nextRequest = store.loadAll();
+      await store.markAllAsRead();
+      nextList.resolve([notification(4), notification(3), notification(2), notification(1)]);
+      await nextRequest;
+      // Row 4 is new, so nobody has read it.
+      expect(rows(store)).toEqual(['4 unread', '3 read', '2 read', '1 read']);
+    });
+
+    it('takes the row of the answer when it is newer than the live update', async () => {
+      const store = useNotifications();
+      const list = pendingList();
+      const request = store.loadAll();
+      store.updateNotificationsData(notification(1, { content: 'Live' }));
+      list.resolve([notification(2), notification(1, { content: 'Newer', updated_at: '2026-08-20T00:00:00Z' })]);
+      await request;
+      expect(store.formattedNotifications.map(item => item.content)).toEqual(['Notification 2', 'Newer']);
+    });
+
+    it('takes the next answer as it is', async () => {
+      const store = useNotifications();
+      store.updateNotificationsData(notification(1));
+      sdk.list.mockResolvedValue({ data: [notification(2)] });
+      await store.loadAll();
+      expect(rows(store)).toEqual(['2 unread']);
+    });
+  });
+
+  it('reports a failed automatic load and keeps the failure for explicit callers', async () => {
+    sdk.list.mockRejectedValue(new Error('503'));
+    userLoggedIn.value = false;
+    const store = useNotifications();
+    userLoggedIn.value = true;
+    await vi.waitFor(() => expect(store.getAllState.error).toBeInstanceOf(Error));
+    expect(reportOfflineReadError).toHaveBeenCalledOnce();
+
+    await expect(store.loadAll()).rejects.toThrow('503');
   });
 
   it('formats a notification again when only its object ID changes', () => {
