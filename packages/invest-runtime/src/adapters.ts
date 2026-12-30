@@ -16,7 +16,6 @@ export type RuntimeInvestmentLike = {
   id?: string | number;
 };
 
-export type RuntimeNotificationLike = unknown;
 
 export interface RuntimeAuthAdapter {
   getSession: () => Promise<ISession | null | undefined>;
@@ -118,7 +117,6 @@ export interface RuntimeAnalyticsAdapter {
 export interface RuntimeNotificationsAdapter {
   updateNotificationsData: (notification: INotification) => void;
   refreshNotifications: () => Promise<void>;
-  formatNotificationHref: (notification: RuntimeNotificationLike) => string;
   fallbackHref: () => string;
 }
 

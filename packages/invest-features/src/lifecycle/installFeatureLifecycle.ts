@@ -13,7 +13,6 @@ import {
 import { storeToRefs } from 'pinia';
 import { useNotifications } from '../notifications/useNotifications.ts';
 import {
-  NotificationFormatter,
   getNotificationDestinationHref,
   setNotificationDestinationHrefResolver,
   type NotificationDestinationHrefResolver,
@@ -91,7 +90,6 @@ export const installInvestmentFeatureLifecycle = (
     notifications: {
       updateNotificationsData: notifications.updateNotificationsData,
       refreshNotifications: async () => { await notifications.loadAll(); },
-      formatNotificationHref: notification => new NotificationFormatter(notification as never).format().buttonHref,
       fallbackHref: () => getNotificationDestinationHref({ name: 'notifications' }),
     },
   });

@@ -162,7 +162,6 @@ describe('useDomainWebSocketStore', () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: vi.fn(() => ''),
         fallbackHref: vi.fn(() => ''),
       },
       realtime: { handleInternalNotification: vi.fn() },
@@ -225,7 +224,6 @@ describe('useDomainWebSocketStore', () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications: vi.fn(),
-        formatNotificationHref: vi.fn(() => ''),
         fallbackHref: vi.fn(() => ''),
       },
     });
@@ -315,7 +313,6 @@ describe('useDomainWebSocketStore', () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications: vi.fn(),
-        formatNotificationHref: vi.fn(() => ''),
         fallbackHref: vi.fn(() => ''),
       },
       realtime: { handleInternalNotification },
@@ -451,7 +448,6 @@ describe('useDomainWebSocketStore', () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications: vi.fn(),
-        formatNotificationHref: vi.fn(() => ''),
         fallbackHref: vi.fn(() => ''),
       },
     });
@@ -490,7 +486,6 @@ describe('useDomainWebSocketStore', () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications: vi.fn(),
-        formatNotificationHref: vi.fn(() => ''),
         fallbackHref: vi.fn(() => ''),
       },
     });

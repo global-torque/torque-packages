@@ -20,26 +20,6 @@ type ImportBridgeOptions = {
   install?: boolean;
 };
 
-const validNotification = {
-  id: 101,
-  user_id: 55,
-  content: "Wallet balance changed",
-  status: "unread",
-  type: "wallet",
-  created_at: "2026-03-31T14:03:32.739576+00:00",
-  updated_at: "2026-03-31T14:03:32.739576+00:00",
-  data: {
-    obj: "wallet",
-    object_id: 55,
-    fields: {
-      object_id: 55,
-      profile: {
-        id: 55,
-      },
-    },
-  },
-};
-
 const hoisted = vi.hoisted(() => {
   const listeners: Record<string, ListenerCallback[]> = {};
   const appListenerRemoveMocks: Array<ReturnType<typeof vi.fn>> = [];
@@ -1238,17 +1218,16 @@ describe("nativePushBridge", () => {
     );
   });
 
-  it("hydrates full foreground payloads and schedules Android foreground display", async () => {
+  it("shows an Android foreground push without waiting for the list refresh", async () => {
     const { bridge, runtimeAdapters, runtimeConfig } =
       await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);
     const updateNotificationsData = vi.fn();
-    const refreshNotifications = vi.fn();
+    const refreshNotifications = vi.fn(() => new Promise<void>(() => undefined));
     runtimeAdapters.configureInvestRuntimeAdapters({
       notifications: {
         updateNotificationsData,
         refreshNotifications,
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1260,17 +1239,16 @@ describe("nativePushBridge", () => {
         title: "Wallet update",
         body: "Wallet balance changed",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
 
     await vi.waitFor(() => {
-      expect(updateNotificationsData).toHaveBeenCalledTimes(1);
+      expect(refreshNotifications).toHaveBeenCalledTimes(1);
       expect(hoisted.localScheduleMock).toHaveBeenCalledTimes(1);
     });
-    expect(updateNotificationsData.mock.calls[0]?.[0]).toMatchObject(validNotification);
-    expect(refreshNotifications).not.toHaveBeenCalled();
+    expect(updateNotificationsData).not.toHaveBeenCalled();
     expect(hoisted.localScheduleMock.mock.calls[0]?.[0]).toMatchObject({
       notifications: [
         {
@@ -1739,7 +1717,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1755,12 +1732,12 @@ describe("nativePushBridge", () => {
       notification: {
         id: "attaching-tap-1",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
     expect(window.location.assign).toHaveBeenCalledWith(
-      "/dashboard/profile/55/wallet",
+      "/dashboard/notifications?notification_id=9101",
     );
 
     localListener.resolve({ remove: vi.fn(async () => undefined) });
@@ -1773,7 +1750,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1787,7 +1763,7 @@ describe("nativePushBridge", () => {
             extra: {
               firebaseMessagingNotification: {
                 data: {
-                  notification: JSON.stringify(validNotification),
+                  notification_id: "9101",
                 },
               },
             },
@@ -1801,7 +1777,7 @@ describe("nativePushBridge", () => {
 
     await vi.waitFor(() => {
       expect(window.location.assign).toHaveBeenCalledWith(
-        "/dashboard/profile/55/wallet",
+        "/dashboard/notifications?notification_id=9101",
       );
     });
 
@@ -1817,7 +1793,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications,
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1837,7 +1812,7 @@ describe("nativePushBridge", () => {
       notification: {
         id: "uncommitted-foreground",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
@@ -1852,7 +1827,7 @@ describe("nativePushBridge", () => {
     expect(hoisted.localScheduleMock).not.toHaveBeenCalled();
   });
 
-  it("refreshes notifications and schedules safe fallback text for partial foreground payloads", async () => {
+  it("schedules safe fallback text for a foreground push without a title and text", async () => {
     const { bridge, runtimeAdapters, runtimeConfig } =
       await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);
@@ -1862,7 +1837,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications,
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1893,7 +1867,7 @@ describe("nativePushBridge", () => {
     });
   });
 
-  it("updates iOS foreground in-app state without Android local display", async () => {
+  it("refreshes the list on an iOS foreground push without Android local display", async () => {
     const { bridge, runtimeAdapters, runtimeConfig } =
       await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);
@@ -1904,7 +1878,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData,
         refreshNotifications,
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1916,15 +1889,15 @@ describe("nativePushBridge", () => {
         title: "Wallet update",
         body: "Wallet balance changed",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
 
     await vi.waitFor(() => {
-      expect(updateNotificationsData).toHaveBeenCalledTimes(1);
+      expect(refreshNotifications).toHaveBeenCalledTimes(1);
     });
-    expect(refreshNotifications).not.toHaveBeenCalled();
+    expect(updateNotificationsData).not.toHaveBeenCalled();
     expect(hoisted.localScheduleMock).not.toHaveBeenCalled();
   });
 
@@ -1950,7 +1923,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -1960,18 +1932,18 @@ describe("nativePushBridge", () => {
       notification: {
         id: "tap-1",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
 
     expect(window.location.assign).toHaveBeenCalledWith(
-      "/dashboard/profile/55/wallet",
+      "/dashboard/notifications?notification_id=9101",
     );
   });
 
   it.each([
-    [{ notification: JSON.stringify(validNotification) }, "/dashboard/profile/55/wallet"],
+    [{}, "/dashboard/notifications"],
     [{ notification_id: "9101" }, "/dashboard/notifications?notification_id=9101"],
   ] as const)("routes Android foreground local-notification taps to %s", async (data, expected) => {
     const { bridge, runtimeAdapters, runtimeConfig } =
@@ -1981,7 +1953,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -2017,7 +1988,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -2045,7 +2015,6 @@ describe("nativePushBridge", () => {
       notifications: {
         updateNotificationsData: vi.fn(),
         refreshNotifications: vi.fn(),
-        formatNotificationHref: () => "/dashboard/profile/55/wallet",
         fallbackHref: () => "/dashboard/notifications",
       },
     });
@@ -2060,7 +2029,7 @@ describe("nativePushBridge", () => {
       notification: {
         id: "cold-start-tap-1",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
@@ -2091,7 +2060,7 @@ describe("nativePushBridge", () => {
       notification: {
         id: "retired-tap-1",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
@@ -2102,7 +2071,7 @@ describe("nativePushBridge", () => {
         extra: {
           firebaseMessagingNotification: {
             data: {
-              notification: JSON.stringify(validNotification),
+              notification_id: "9101",
             },
           },
         },
@@ -2114,13 +2083,13 @@ describe("nativePushBridge", () => {
       notification: {
         id: "current-tap-1",
         data: {
-          notification: JSON.stringify(validNotification),
+          notification_id: "9101",
         },
       },
     });
 
     expect(window.location.assign).toHaveBeenCalledWith(
-      "/dashboard/profile/55/wallet",
+      "/dashboard/notifications?notification_id=9101",
     );
   });
 

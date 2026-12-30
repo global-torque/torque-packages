@@ -1,6 +1,5 @@
 /**
- * Notification ID rules shared by the inbox formatter and the native push parser,
- * so both entry points read the same record the same way.
+ * Notification ID rules shared by the inbox formatter and native push taps.
  */
 
 /** A positive safe integer or its canonical decimal string. Anything else is not an ID. */
