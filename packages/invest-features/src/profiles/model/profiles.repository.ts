@@ -82,6 +82,10 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   let currentUserRequestId = 0;
   // The first plain user read of a session, shared by callers that start it at the same time.
   let initialUserRead: Promise<IUserFormatted> | null = null;
+  // The newest user read. A read that it overtook answers with it.
+  let latestUserRead: Promise<IUserFormatted> | null = null;
+  // Grows on every user or profile write.
+  let userWrites = 0;
   // Grows on every reset, so work from an earlier session can tell that it is late.
   let session = 0;
 
@@ -132,7 +136,10 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     try {
       return await write();
     } finally {
-      if (startedIn === session) initialUserRead = null;
+      if (startedIn === session) {
+        initialUserRead = null;
+        userWrites += 1;
+      }
     }
   };
 
@@ -210,8 +217,10 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return response.data;
     }));
 
-  const fetchUser = async (options: GetUserOptions): Promise<IUserFormatted> => {
-    const requestId = ++currentUserRequestId;
+  const fetchUser = async (options: GetUserOptions, requestId = ++currentUserRequestId): Promise<IUserFormatted> => {
+    const startedIn = session;
+    const writesBefore = userWrites;
+    const isOvertaken = () => startedIn === session && requestId !== currentUserRequestId;
     const previousData = getUserState.value.data;
     if (!options.background || !previousData) getUserState.value.loading = true;
     getUserState.value.error = null;
@@ -222,6 +231,9 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
         offlineFallback: false,
         retry: 0,
       } : undefined);
+      if (isOvertaken() && latestUserRead) return await latestUserRead;
+      // The answer can be from before the write, so read again.
+      if (startedIn === session && writesBefore !== userWrites) return await fetchUser(options, requestId);
       const user = response.data as IUser;
       profileCache.prune(
         (user.profiles ?? []).filter(
@@ -235,6 +247,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       }
       return formatted;
     } catch (error) {
+      if (isOvertaken() && latestUserRead) return await latestUserRead;
       if (requestId === currentUserRequestId) {
         // Watchers of the state can retry at once, so they must not join the read that just failed.
         initialUserRead = null;
@@ -253,6 +266,10 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
    * join one request, so callers that start together on page load fetch once.
    * Once data exists every read fetches, so a read after a change is never
    * answered by an older request. A failed shared read is not reused.
+   *
+   * A read that a newer read overtakes answers with the newer one, so its caller gets what
+   * the state gets. A read that a write overtakes runs again. After a reset a late read
+   * still answers its caller, but writes nothing.
    */
   const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
     const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
@@ -260,6 +277,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     const read = fetchUser(options);
     // Any newer fetch takes over the user state, so a later caller must not join an older read.
     initialUserRead = isInitialRead ? read : null;
+    latestUserRead = read;
     if (isInitialRead) {
       const clear = () => { if (initialUserRead === read) initialUserRead = null; };
       read.then(clear, clear);
@@ -348,6 +366,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     currentUserRequestId += 1;
     session += 1;
     initialUserRead = null;
+    latestUserRead = null;
     profileCache.clear();
     userCache.clear();
     resetActionStates();

@@ -214,6 +214,38 @@ describe('profiles repository user refresh', () => {
     expect(repository.getUserState.data?.image_link_id).toBe(88);
   });
 
+  it.each(['answers', 'fails'])('gives the newer user to a caller whose own read %s after it was overtaken', async (result) => {
+    let finishOld!: () => void;
+    apiClient.get
+      .mockImplementationOnce(() => new Promise((resolve, reject) => {
+        finishOld = () => (result === 'answers' ? resolve(response(42)) : reject(new Error('503')));
+      }))
+      .mockResolvedValueOnce(response(88));
+    const repository = useRepositoryProfiles();
+    const oldRequest = repository.getUser();
+    await repository.getUser({ authoritative: true });
+    finishOld();
+
+    await expect(oldRequest).resolves.toMatchObject({ image_link_id: 88 });
+    expect(repository.getUserState.error).toBeNull();
+  });
+
+  it.each(['answers', 'fails'])('reads again when a write ends during a read, and the new read %s', async (result) => {
+    let finishOld!: () => void;
+    apiClient.get.mockImplementationOnce(() => new Promise((resolve) => { finishOld = () => resolve(response(42)); }));
+    if (result === 'answers') apiClient.get.mockResolvedValueOnce(response(88));
+    else apiClient.get.mockRejectedValueOnce(new Error('503'));
+    apiClient.patch.mockResolvedValue({ data: {}, headers: new Headers() });
+    const repository = useRepositoryProfiles();
+    const request = repository.getUser();
+    await repository.setUser({} as never);
+    finishOld();
+
+    if (result === 'answers') await expect(request).resolves.toMatchObject({ image_link_id: 88 });
+    else await expect(request).rejects.toThrow('503');
+    expect(repository.getUserState.loading).toBe(false);
+  });
+
   it('refreshes an existing user in the background without replacing visible page content with loading UI', async () => {
     apiClient.get.mockResolvedValueOnce(response(42));
     const repository = useRepositoryProfiles();
