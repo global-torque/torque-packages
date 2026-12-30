@@ -1223,7 +1223,8 @@ describe("nativePushBridge", () => {
       await importBridgeWithFreshConfig();
     setUserApiUrl(runtimeConfig);
     const updateNotificationsData = vi.fn();
-    const refreshNotifications = vi.fn(() => new Promise<void>(() => undefined));
+    let finishRefresh!: () => void;
+    const refreshNotifications = vi.fn(() => new Promise<void>((resolve) => { finishRefresh = resolve; }));
     runtimeAdapters.configureInvestRuntimeAdapters({
       notifications: {
         updateNotificationsData,
@@ -1248,6 +1249,7 @@ describe("nativePushBridge", () => {
       expect(refreshNotifications).toHaveBeenCalledTimes(1);
       expect(hoisted.localScheduleMock).toHaveBeenCalledTimes(1);
     });
+    finishRefresh();
     expect(updateNotificationsData).not.toHaveBeenCalled();
     expect(hoisted.localScheduleMock.mock.calls[0]?.[0]).toMatchObject({
       notifications: [

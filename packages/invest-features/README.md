@@ -49,15 +49,33 @@ Password login preserves local return paths and absolute HTTP(S) return URLs wit
 Widget exports in `./accreditation`, `./kyc`, `./notifications`, `./profiles`,
 and `./wallet` come from `@global-torque/invest-widgets`.
 
-## Profile refresh loading
+## User reads
 
-`useRepositoryProfiles().getUser({ background: true })` refreshes an already loaded user without raising the shared page-loading flag. Initial loads still raise it. This option leaves authoritative reads, error handling, and stale-request protection unchanged. Avatar workflows use their own loading state while confirming the new image reference.
+`useRepositoryProfiles().getUser(options)` runs one read at a time:
+
+- Plain reads that start before any user is loaded share the running request, so a page load fetches `/auth/user` once.
+- Any other read during a running one starts after it. Waiting reads with the same options share one request.
+- A user or profile write during a read makes that read fetch again.
+- After `resetAll`, an earlier read writes nothing. A read that still waits fails without a request.
+- A request fails after 30 seconds, so a hung one cannot hold the next.
+
+`background: true` refreshes an already loaded user without raising the shared page-loading flag. Initial loads still raise it. `preserveDataOnError: true` keeps the loaded user when the read fails. `authoritative: true` skips the browser and offline caches. Avatar workflows use their own loading state while confirming the new image reference.
+
+## Notification list
+
+`useNotifications()` owns the notification list:
+
+- `loadAll()` loads the list and rejects on failure. A call during a load returns the rows of one more load that starts after it. A request fails after 30 seconds.
+- `loadData()` loads the list only when a signed-in user has no loaded list, no load runs, and the last load did not fail.
+- `retryLoad()` loads the list again after a failure and keeps the error in `getAllState`.
+- `isListLoaded` is true once an answer is applied. A live notification alone does not set it.
+- `isLoadFailed` is true when the last load failed and there are no loaded rows to show.
+- `formattedNotifications` is read-only and computed from `getAllState.data`. Change rows with `updateNotificationsData`, `markAsReadById` and `markAllAsRead`.
 
 ## Runtime notification contract
 
 `updateNotificationsData` receives a parsed `INotification` from the runtime,
-not a raw transport string. It retains the canonical-share field guard because
-native-push normalization does not check those fields. Matching notification
+not a raw transport string, and keeps the canonical-share field guard. Matching notification
 IDs replace the existing row, and internal notifications remain outside the
 visible feed and unread count.
 

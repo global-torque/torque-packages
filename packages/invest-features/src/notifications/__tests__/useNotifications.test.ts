@@ -63,7 +63,7 @@ describe('useNotifications', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
-    sdk.list.mockResolvedValue({ data: [] });
+    sdk.list.mockReset().mockResolvedValue({ data: [] });
     sdk.markAllRead.mockResolvedValue(undefined);
     sdk.markRead.mockResolvedValue(undefined);
   });
@@ -134,19 +134,53 @@ describe('useNotifications', () => {
       store.formattedNotifications.map(item => `${item.id} ${item.status}`)
     );
 
-    it('ignores the answer and the failure of an older request', async () => {
+    it('sends one more request after the running one, however many calls come during it', async () => {
       const store = useNotifications();
-      const [older, failing, newer] = [pendingList(), pendingList(), pendingList()];
+      const [first, second] = [pendingList(), pendingList()];
       const requests = [store.loadAll(), store.loadAll(), store.loadAll()];
-      newer.resolve([notification(2), notification(1, { status: 'read' })]);
-      await requests[2];
-      older.resolve([notification(1)]);
-      failing.reject(new Error('503'));
-      await Promise.allSettled(requests);
+      expect(sdk.list).toHaveBeenCalledTimes(1);
 
+      first.resolve([notification(1)]);
+      expect((await requests[0]).map(item => item.id)).toEqual([1]);
+      expect(rows(store)).toEqual(['1 unread']);
+
+      await vi.waitFor(() => expect(sdk.list).toHaveBeenCalledTimes(2));
+      second.resolve([notification(2), notification(1, { status: 'read' })]);
+      await Promise.all(requests);
       expect(rows(store)).toEqual(['2 unread', '1 read']);
-      expect(store.getAllState.error).toBeNull();
-      expect(store.getAllState.loading).toBe(false);
+      expect(sdk.list).toHaveBeenCalledTimes(2);
+    });
+
+    // A push tap looks up its row in the store after its own load, also when the next load fails.
+    it('has the rows of a load in the store when the load after it fails', async () => {
+      const store = useNotifications();
+      const [first, second] = [pendingList(), pendingList()];
+      const tap = store.loadAll();
+      const push = expect(store.loadAll()).rejects.toThrow('503');
+      first.resolve([notification(1)]);
+      await tap;
+      await vi.waitFor(() => expect(sdk.list).toHaveBeenCalledTimes(2));
+      second.reject(new Error('503'));
+      await push;
+      expect(rows(store)).toEqual(['1 unread']);
+      expect(store.isLoadFailed).toBe(false);
+    });
+
+    it('gives every list request a time limit, so a hung one cannot hold the next', async () => {
+      await useNotifications().loadAll();
+      expect(sdk.list).toHaveBeenCalledWith({ timeoutMs: expect.any(Number) });
+    });
+
+    it('sends nothing for a call that still waits when the session ends', async () => {
+      const store = useNotifications();
+      const running = pendingList();
+      const requests = [store.loadAll(), store.loadAll()];
+      store.resetAll();
+      running.resolve([notification(1)]);
+      expect((await Promise.all(requests))[1]).toEqual([]);
+      expect(store.isListLoaded).toBe(false);
+      expect(sdk.list).toHaveBeenCalledTimes(1);
+      expect(rows(store)).toEqual([]);
     });
 
     it('keeps live updates and confirmed reads that the answer does not have yet', async () => {
@@ -160,14 +194,34 @@ describe('useNotifications', () => {
       list.resolve([notification(1), notification(2)]);
       await request;
       expect(rows(store)).toEqual(['3 unread', '1 read', '2 unread']);
+    });
 
-      const nextList = pendingList();
-      const nextRequest = store.loadAll();
+    it('loads the list again after mark all as read, because the running answer can be from before it', async () => {
+      sdk.list.mockResolvedValueOnce({ data: [notification(1)] });
+      const store = useNotifications();
+      await store.loadAll();
+      const running = pendingList();
+      const request = store.loadAll();
+      sdk.list.mockResolvedValueOnce({ data: [notification(2, { status: 'read' }), notification(1, { status: 'read' })] });
       await store.markAllAsRead();
-      nextList.resolve([notification(4), notification(3), notification(2), notification(1)]);
-      await nextRequest;
-      // Row 4 is new, so nobody has read it.
-      expect(rows(store)).toEqual(['4 unread', '3 read', '2 read', '1 read']);
+      // The server made this answer before the write. Row 2 is not on the screen yet.
+      running.resolve([notification(2), notification(1)]);
+      await request;
+      await vi.waitFor(() => expect(sdk.list).toHaveBeenCalledTimes(3));
+      await vi.waitFor(() => expect(store.getAllState.loading).toBe(false));
+      expect(rows(store)).toEqual(['2 read', '1 read']);
+    });
+
+    it('does not answer a caller from before a reset with the rows of the next session', async () => {
+      const store = useNotifications();
+      const previous = pendingList();
+      const request = store.loadAll();
+      store.resetAll();
+      sdk.list.mockResolvedValueOnce({ data: [notification(2)] });
+      await store.loadAll();
+      previous.resolve([notification(1)]);
+      expect((await request).map(item => item.id)).toEqual([1]);
+      expect(rows(store)).toEqual(['2 unread']);
     });
 
     it('takes the row of the answer when it is newer than the live update', async () => {

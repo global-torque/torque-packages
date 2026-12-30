@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { ref, computed } from 'vue';
 import { acceptHMRUpdate, defineStore } from 'pinia';
 import { createInvestDataApiClient } from '@global-torque/invest-data/service/dataClientConfig';
@@ -18,6 +17,7 @@ import { IUserFormatted } from '@global-torque/domain-types/profilesTypes';
 import { INotification } from '@global-torque/domain-types/notificationsTypes';
 import { ProfileFormatter } from './formatter/profiles.formatter.ts';
 import { createFormatterCache } from '@global-torque/invest-core/repository/formatterCache';
+import { LOAD_TIMEOUT_MS, createLoadQueue } from '../../loadQueue.ts';
 
 type ProfilesStates = {
   setProfileByIdState: IProfileIndividual;
@@ -37,9 +37,17 @@ type GetUserOptions = {
   preserveDataOnError?: boolean;
 };
 
+// Record fields that the backend sends and the shared profile type does not name.
+type ProfileRecord = IProfileIndividual & {
+  name?: string;
+  created_at?: string;
+  updated_at?: string;
+  updated_by?: string;
+};
+
 export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   const apiClient = createInvestDataApiClient('user');
-  const profileCache = createFormatterCache<IProfileIndividual, IProfileFormatted>({
+  const profileCache = createFormatterCache<ProfileRecord, IProfileFormatted>({
     getKey: (profile) => Number(profile.id) || 0,
     getSignature: (profile) => [
       profile.updated_at ?? '',
@@ -70,7 +78,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       user.image_link_id ?? '',
       user.profiles?.length ?? 0,
       (user.profiles ?? [])
-        .map((profile) => `${profile?.id ?? ''}:${profile?.updated_at ?? ''}`)
+        .map((profile: ProfileRecord) => `${profile?.id ?? ''}:${profile?.updated_at ?? ''}`)
         .join(';'),
     ].join('|'),
     format: (user) => new UserFormatter(user, (profile) => profileCache.format(profile)).format(),
@@ -79,11 +87,9 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   const profileOptions = ref<ISchema>();
   let currentProfileRequestId = 0;
   let currentProfileOptionsRequestId = 0;
-  let currentUserRequestId = 0;
-  // The first plain user read of a session, shared by callers that start it at the same time.
-  let initialUserRead: Promise<IUserFormatted> | null = null;
-  // The newest user read. A read that it overtook answers with it.
-  let latestUserRead: Promise<IUserFormatted> | null = null;
+  const userQueue = createLoadQueue<IUserFormatted>();
+  // The first read of a session while it runs. Callers that start together on page load share it.
+  let firstUserRead: Promise<IUserFormatted> | null = null;
   // Grows on every user or profile write.
   let userWrites = 0;
   // Grows on every reset, so work from an earlier session can tell that it is late.
@@ -127,8 +133,8 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     });
 
   /**
-   * Sends a write to the user. A read that started before the write ended may be old, so later
-   * reads must not join it. This runs before the action state changes, because watchers of that
+   * Sends a write to the user. A read that started before the write ended may be old, so nobody
+   * may be answered with it. This runs before the action state changes, because watchers of that
    * state read the user. A write from before a reset leaves the reads of the next session alone.
    */
   const changeUser = async <T>(write: () => Promise<T>): Promise<T> => {
@@ -136,10 +142,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
     try {
       return await write();
     } finally {
-      if (startedIn === session) {
-        initialUserRead = null;
-        userWrites += 1;
-      }
+      if (startedIn === session) userWrites += 1;
     }
   };
 
@@ -217,76 +220,71 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return response.data;
     }));
 
-  const fetchUser = async (options: GetUserOptions, requestId: number): Promise<IUserFormatted> => {
-    const startedIn = session;
-    const writesBefore = userWrites;
-    const isOvertaken = () => startedIn === session && requestId !== currentUserRequestId;
-    const previousData = getUserState.value.data;
-    if (!options.background || !previousData) getUserState.value.loading = true;
+  /** Sends the request again when a write ends during it, because that answer is from before the write. */
+  const requestUser = async (options: GetUserOptions, isCurrent: () => boolean) => {
+    for (;;) {
+      const writes = userWrites;
+      const [result] = await Promise.allSettled([apiClient.get<IUser>('/auth/user', {
+        timeoutMs: LOAD_TIMEOUT_MS,
+        ...(options.authoritative && {
+          params: { refresh: Date.now() },
+          cache: 'no-store' as const,
+          offlineFallback: false,
+          retry: 0,
+        }),
+      })]);
+      if (isCurrent() && writes !== userWrites) continue;
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    }
+  };
+
+  const readUser = async (options: GetUserOptions, isCurrent: () => boolean): Promise<IUserFormatted> => {
+    if (!isCurrent()) throw new Error('The session ended before the user was read');
+    if (!options.background || !getUserState.value.data) getUserState.value.loading = true;
     getUserState.value.error = null;
     try {
-      const response = await apiClient.get<IUser>('/auth/user', options.authoritative ? {
-        params: { refresh: Date.now() },
-        cache: 'no-store',
-        offlineFallback: false,
-        retry: 0,
-      } : undefined);
-      if (isOvertaken() && latestUserRead) return await latestUserRead;
-      // The answer can be from before the write, so read again.
-      if (startedIn === session && writesBefore !== userWrites) return await fetchUser(options, requestId);
+      const response = await requestUser(options, isCurrent);
       const user = response.data as IUser;
-      profileCache.prune(
-        (user.profiles ?? []).filter(
-          (profile): profile is IProfileIndividual => Boolean(profile && typeof profile === 'object'),
-        ),
-      );
-      const formatted = userCache.format(user);
-      if (requestId === currentUserRequestId) {
-        getUserState.value.data = formatted;
-        applyOfflineHydrationMeta(getUserState, response.headers);
+      if (!isCurrent()) {
+        // The caches belong to the next session.
+        return new UserFormatter(user, profile => new ProfileFormatter(profile).format()).format();
       }
+      firstUserRead = null;
+      const formatted = userCache.format(user);
+      profileCache.prune((user.profiles ?? []).filter(profile => Boolean(profile && typeof profile === 'object')));
+      getUserState.value.data = formatted;
+      applyOfflineHydrationMeta(getUserState, response.headers);
       return formatted;
     } catch (error) {
-      if (isOvertaken() && latestUserRead) return await latestUserRead;
-      if (requestId === currentUserRequestId) {
-        // Watchers of the state can retry at once, so they must not join the read that just failed.
-        initialUserRead = null;
+      if (isCurrent()) {
+        // Watchers of the error can retry at once, so they must not join the read that just failed.
+        firstUserRead = null;
         getUserState.value.error = error as Error;
-        getUserState.value.data = options.preserveDataOnError ? previousData : undefined;
+        if (!options.preserveDataOnError) getUserState.value.data = undefined;
       }
       throw error;
-    }
-    finally {
-      if (requestId === currentUserRequestId) getUserState.value.loading = false;
+    } finally {
+      if (isCurrent()) getUserState.value.loading = false;
     }
   };
 
   /**
-   * Loads the signed-in user. Plain reads that start before any user data exists
-   * join one request, so callers that start together on page load fetch once.
-   * Once data exists every read fetches, so a read after a change is never
-   * answered by an older request. A failed shared read is not reused.
+   * Loads the signed-in user. Only one read runs at a time.
    *
-   * A read that a newer read overtakes answers with the newer one, so its caller gets what
-   * the state gets. A read that a write overtakes runs again. After a reset a late read
-   * still answers its caller, but writes nothing.
+   * - Plain reads that start before any user data exists join the running one, so a page load fetches once.
+   * - Any other read during a running one starts after it, because the caller may have changed the user.
+   *   Reads with the same options that wait share one request.
+   * - A write during a read makes that read fetch again, so nobody gets the user from before the write.
+   * - A read from before a reset writes nothing. If it still waits then, it fails without a request.
    */
   const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
-    const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
-    if (isInitialRead && initialUserRead) return initialUserRead;
-    currentUserRequestId += 1;
-    const requestId = currentUserRequestId;
-    const read = fetchUser(options, requestId);
-    // A watcher of the loading state already started a newer read, so that one stays the newest.
-    if (requestId !== currentUserRequestId) return read;
-    // Any newer fetch takes over the user state, so a later caller must not join an older read.
-    initialUserRead = isInitialRead ? read : null;
-    latestUserRead = read;
-    if (isInitialRead) {
-      const clear = () => { if (initialUserRead === read) initialUserRead = null; };
-      read.then(clear, clear);
-    }
-    return read;
+    const isFirstRead = !options.authoritative && !options.background && !getUserState.value.data;
+    if (isFirstRead && firstUserRead) return firstUserRead;
+    const startedIn = session;
+    const answer = userQueue.request(JSON.stringify(options), () => readUser(options, () => startedIn === session));
+    if (isFirstRead) firstUserRead = answer;
+    return answer;
   };
 
   const setOptimisticUserImageId = (imageLinkId: number) => {
@@ -367,10 +365,9 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   };
 
   const resetAll = () => {
-    currentUserRequestId += 1;
     session += 1;
-    initialUserRead = null;
-    latestUserRead = null;
+    userQueue.reset();
+    firstUserRead = null;
     profileCache.clear();
     userCache.clear();
     resetActionStates();

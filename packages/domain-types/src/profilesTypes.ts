@@ -261,7 +261,7 @@ export interface IUser {
   phone: string;
   created_at: string;
   updated_at: string;
-  image_link_id: string;
+  image_link_id: number | string | null;
   profiles: IProfileFormatted[];
 }
 

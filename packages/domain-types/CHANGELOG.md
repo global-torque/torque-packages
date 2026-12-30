@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add the notification fields that producers send: `profile.Type`, `fields.funding_type` and `fields.offer`.
+- `IUser.image_link_id` also accepts `number` and `null`, which the OpenAPI `user_UserRetrieveResponse` returns.
+
 ## 0.5.8 - 2026-12-26
 
 - Add `NotificationDestination` and `IFormattedNotification.destination`. **Breaking:** remove the unused `IFormattedNotification.buttonTo`, `objectId` and `profileId`.

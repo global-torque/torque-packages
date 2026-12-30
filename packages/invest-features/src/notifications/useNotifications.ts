@@ -17,6 +17,7 @@ import {
   createInitialActionState,
   type ActionState,
 } from '@global-torque/invest-data/repository';
+import { LOAD_TIMEOUT_MS, createLoadQueue } from '../loadQueue.ts';
 import { NotificationFormatter, getNotificationDestinationHref } from './notificationFormatter.ts';
 
 export interface NotificationFilter {
@@ -49,7 +50,6 @@ const withActionState = async <T>(
 
 export const useNotifications = defineStore('notifications', () => {
   const notificationsResource = useInvestApplicationContext().createNotificationsSdkResource();
-  const formattedNotifications = ref<IFormattedNotification[]>([]);
   const getAllState = ref(createInitialActionState<INotification[]>());
   const markAllAsReadState = ref(createInitialActionState<void>());
   const markAsReadByIdState = ref(createInitialActionState<void>());
@@ -64,6 +64,10 @@ export const useNotifications = defineStore('notifications', () => {
     ].join('|'),
     format: notification => new NotificationFormatter(notification).format(),
   });
+  // The rows live only in `getAllState`. This is how the screen sees them.
+  const formattedNotifications = computed<IFormattedNotification[]>(() => (
+    (getAllState.value.data ?? []).map(notification => notificationCache.format(notification))
+  ));
   const notificationsHref = computed(() => getNotificationDestinationHref({ name: 'notifications' }));
 
   const unreadNotificationsCount = computed(() => formattedNotifications.value.reduce(
@@ -71,25 +75,21 @@ export const useNotifications = defineStore('notifications', () => {
     0,
   ));
 
-  const setFormattedNotifications = (items: INotification[]) => {
-    const validItems: INotification[] = [];
-    const formattedItems: IFormattedNotification[] = [];
-    for (const notification of items) {
-      try {
-        assertNotificationShareFields(notification);
-        validItems.push(notification);
-        formattedItems.push(notificationCache.format(notification));
-      } catch (error) {
-        reportError(
-          error,
-          `Ignored notification ${notification.id} because its share fields are invalid`,
-          { source: 'notifications', silent: true },
-        );
-      }
+  /** Leaves out the rows that the screen cannot show. */
+  const keepValidRows = (items: INotification[]) => items.filter((notification) => {
+    try {
+      assertNotificationShareFields(notification);
+      notificationCache.format(notification);
+      return true;
+    } catch (error) {
+      reportError(
+        error,
+        `Ignored notification ${notification.id} because its share fields are invalid`,
+        { source: 'notifications', silent: true },
+      );
+      return false;
     }
-    formattedNotifications.value = formattedItems;
-    return validItems;
-  };
+  });
 
   let resetGeneration = 0;
   const withCurrentState = <T>(
@@ -101,35 +101,33 @@ export const useNotifications = defineStore('notifications', () => {
   };
 
   type RowsChange = (rows: INotification[]) => INotification[];
-  let latestList = 0;
+  const listQueue = createLoadQueue<INotification[]>();
+  // What changed since the running request started. Its answer may not have it yet.
+  let changesDuringLoad: RowsChange[] = [];
   // True once a list answer is applied. Rows alone do not mean that: a live update can come first.
   const isListLoaded = ref(false);
-  // What changed since the newest list request started. Its answer may not have these changes yet.
-  let changesDuringList: RowsChange[] | null = null;
 
   const changeRows = (change: RowsChange) => {
-    changesDuringList?.push(change);
-    getAllState.value.data = setFormattedNotifications(change(getAllState.value.data ?? []));
+    if (listQueue.isLoading()) changesDuringLoad.push(change);
+    getAllState.value.data = keepValidRows(change(getAllState.value.data ?? []));
   };
 
-  /** Loads the list. Only the newest request writes the state. An older one still answers its caller. */
-  const loadAll = async () => {
-    latestList += 1;
-    const id = latestList;
-    const changes: RowsChange[] = [];
-    changesDuringList = changes;
-    try {
-      return await withActionState(getAllState, async (isCurrent) => {
-        const response = await notificationsResource.list();
+  /** Loads the list. A call during a load gets the rows of one more load that starts after it. */
+  const loadAll = () => {
+    const generation = resetGeneration;
+    return listQueue.request('list', async () => {
+      // The session of this caller ended while it waited.
+      if (generation !== resetGeneration) return [];
+      const changes: RowsChange[] = [];
+      changesDuringLoad = changes;
+      return withCurrentState(getAllState, async (isCurrent) => {
+        const response = await notificationsResource.list({ timeoutMs: LOAD_TIMEOUT_MS });
         const items = [...response.data] as unknown as INotification[];
         if (!isCurrent()) return items;
         isListLoaded.value = true;
-        return setFormattedNotifications(changes.reduce((rows, change) => change(rows), items));
-      }, () => id === latestList);
-    }
-    finally {
-      if (id === latestList) changesDuringList = null;
-    }
+        return keepValidRows(changes.reduce((rows, change) => change(rows), items));
+      });
+    });
   };
 
   const markAllAsReadRequest = async () => withCurrentState(markAllAsReadState, async (isCurrent) => {
@@ -137,6 +135,8 @@ export const useNotifications = defineStore('notifications', () => {
     if (!isCurrent()) return;
     const read = new Set((getAllState.value.data ?? []).map(item => item.id));
     changeRows(rows => rows.map(item => (read.has(item.id) ? { ...item, status: 'read' } : item)));
+    // Its answer can have rows that are not here yet, and nobody can tell if they are read.
+    if (listQueue.isLoading()) retryLoad();
   });
 
   const markAsReadByIdRequest = async (id: number) => withCurrentState(markAsReadByIdState, async (isCurrent) => {
@@ -160,10 +160,9 @@ export const useNotifications = defineStore('notifications', () => {
 
   const resetAll = () => {
     resetGeneration += 1;
-    latestList += 1;
-    changesDuringList = null;
+    listQueue.reset();
+    changesDuringLoad = [];
     isListLoaded.value = false;
-    formattedNotifications.value = [];
     notificationCache.clear();
     getAllState.value = createInitialActionState<INotification[]>();
     markAllAsReadState.value = createInitialActionState<void>();
@@ -232,7 +231,7 @@ export const useNotifications = defineStore('notifications', () => {
 
   /* * Loading All Data * */
   const conditionToLoadAllData = computed(() => (
-    !getAllState.value.loading && (!isListLoaded.value || formattedNotifications.value.length === 0)
+    !getAllState.value.loading && !isListLoaded.value
     && !getAllState.value.error && userLoggedIn.value));
   // A loaded list stays as it is when only its refresh fails.
   const isLoadFailed = computed(() => (
@@ -248,9 +247,7 @@ export const useNotifications = defineStore('notifications', () => {
     if (conditionToLoadAllData.value) retryLoad();
   };
 
-  watch(() => conditionToLoadAllData.value, () => {
-    if (!isListLoaded.value) loadData();
-  });
+  watch(() => conditionToLoadAllData.value, loadData);
 
   /* * Page Settings * */
   const filterSettings = ref([

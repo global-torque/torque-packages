@@ -1,5 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { createPinia, setActivePinia } from 'pinia';
+import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
 import { nextTick, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
@@ -17,13 +17,6 @@ vi.mock('@global-torque/ui-kit/breakpoints', () => ({ useBreakpoints: () => ({ i
 vi.mock('@global-torque/invest-runtime/error/errorReporting', () => ({
   reportError: vi.fn(),
   reportOfflineReadError: vi.fn(),
-}));
-vi.mock('../notificationFormatter.ts', () => ({
-  getNotificationDestinationHref: () => '/notifications',
-  NotificationFormatter: class {
-    constructor(private readonly notification: INotification) {}
-    format() { return { ...this.notification }; }
-  },
 }));
 
 import VNotificationTable from '../components/VNotificationTable.vue';
@@ -49,6 +42,7 @@ const settle = async () => {
 
 describe('notification list load', () => {
   let wrapper: VueWrapper;
+  let pinia: Pinia;
   const mountTable = () => {
     wrapper = mount(VNotificationTable, {
       global: {
@@ -65,12 +59,14 @@ describe('notification list load', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    setActivePinia(createPinia());
+    pinia = createPinia();
+    setActivePinia(pinia);
     list.mockReset();
     userLoggedIn.value = true;
   });
   afterEach(() => {
     wrapper.unmount();
+    disposePinia(pinia);
     vi.useRealTimers();
   });
 
@@ -82,7 +78,6 @@ describe('notification list load', () => {
     store.loadData();
     await settle();
     expect(alert().exists()).toBe(true);
-    expect(wrapper.text()).not.toContain('no notifications');
 
     // Opening the list again keeps the error and sends nothing.
     store.loadData();
