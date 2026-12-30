@@ -217,7 +217,7 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return response.data;
     }));
 
-  const fetchUser = async (options: GetUserOptions, requestId = ++currentUserRequestId): Promise<IUserFormatted> => {
+  const fetchUser = async (options: GetUserOptions, requestId: number): Promise<IUserFormatted> => {
     const startedIn = session;
     const writesBefore = userWrites;
     const isOvertaken = () => startedIn === session && requestId !== currentUserRequestId;
@@ -274,7 +274,11 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
     const isInitialRead = !options.authoritative && !options.background && !getUserState.value.data;
     if (isInitialRead && initialUserRead) return initialUserRead;
-    const read = fetchUser(options);
+    currentUserRequestId += 1;
+    const requestId = currentUserRequestId;
+    const read = fetchUser(options, requestId);
+    // A watcher of the loading state already started a newer read, so that one stays the newest.
+    if (requestId !== currentUserRequestId) return read;
     // Any newer fetch takes over the user state, so a later caller must not join an older read.
     initialUserRead = isInitialRead ? read : null;
     latestUserRead = read;

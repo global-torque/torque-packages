@@ -230,6 +230,20 @@ describe('profiles repository user refresh', () => {
     expect(repository.getUserState.error).toBeNull();
   });
 
+  it('answers both callers when a watcher of the loading state starts its own read', async () => {
+    apiClient.get.mockResolvedValueOnce(response(42)).mockResolvedValueOnce(response(88));
+    const repository = useRepositoryProfiles();
+    let inner: Promise<{ image_link_id?: number }> | undefined;
+    watch(() => repository.getUserState.loading, (loading) => {
+      if (loading && !inner) inner = repository.getUser();
+    }, { flush: 'sync' });
+
+    const outer = await repository.getUser();
+    expect(outer).toEqual(await inner);
+    expect(outer).toEqual(repository.getUserState.data);
+    expect(repository.getUserState.loading).toBe(false);
+  }, 1000);
+
   it.each(['answers', 'fails'])('reads again when a write ends during a read, and the new read %s', async (result) => {
     let finishOld!: () => void;
     apiClient.get.mockImplementationOnce(() => new Promise((resolve) => { finishOld = () => resolve(response(42)); }));
