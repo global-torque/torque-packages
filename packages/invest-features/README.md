@@ -57,7 +57,7 @@ and `./wallet` come from `@global-torque/invest-widgets`.
 - Any other read during a running one starts after it. Waiting reads with the same options share one request.
 - A user or profile write during a read makes that read fetch again.
 - After `resetAll`, an earlier read writes nothing. A read that still waits fails without a request.
-- A request fails after 30 seconds, so a hung one cannot hold the next.
+- Each request fails after 30 seconds, so a hung one cannot hold the next forever. A read that sends more than one request, after a write or a network retry, can take longer.
 
 `background: true` refreshes an already loaded user without raising the shared page-loading flag. Initial loads still raise it. `preserveDataOnError: true` keeps the loaded user when the read fails. `authoritative: true` skips the browser and offline caches. Avatar workflows use their own loading state while confirming the new image reference.
 
@@ -65,7 +65,7 @@ and `./wallet` come from `@global-torque/invest-widgets`.
 
 `useNotifications()` owns the notification list:
 
-- `loadAll()` loads the list and rejects on failure. A call during a load returns the rows of one more load that starts after it. A request fails after 30 seconds.
+- `loadAll()` loads the list and rejects on failure. A call during a load returns the rows of one more load that starts after it. If all rows are marked as read during a load, that load fetches again. Each request fails after 30 seconds.
 - `loadData()` loads the list only when a signed-in user has no loaded list, no load runs, and the last load did not fail.
 - `retryLoad()` loads the list again after a failure and keeps the error in `getAllState`.
 - `isListLoaded` is true once an answer is applied. A live notification alone does not set it.

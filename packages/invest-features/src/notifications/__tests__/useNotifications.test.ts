@@ -166,9 +166,22 @@ describe('useNotifications', () => {
       expect(store.isLoadFailed).toBe(false);
     });
 
-    it('gives every list request a time limit, so a hung one cannot hold the next', async () => {
-      await useNotifications().loadAll();
-      expect(sdk.list).toHaveBeenCalledWith({ timeoutMs: expect.any(Number) });
+    it('starts the waiting request when the running one reaches its time limit', async () => {
+      const store = useNotifications();
+      sdk.list.mockImplementationOnce(({ timeoutMs }: { timeoutMs: number }) => new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('timeout')), timeoutMs);
+      })).mockResolvedValueOnce({ data: [notification(1)] });
+      vi.useFakeTimers();
+      try {
+        const hung = expect(store.loadAll()).rejects.toThrow('timeout');
+        const waiting = store.loadAll();
+        await vi.runAllTimersAsync();
+        await hung;
+        expect((await waiting).map(item => item.id)).toEqual([1]);
+        expect(store.getAllState.error).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('sends nothing for a call that still waits when the session ends', async () => {
@@ -196,20 +209,25 @@ describe('useNotifications', () => {
       expect(rows(store)).toEqual(['3 unread', '1 read', '2 unread']);
     });
 
-    it('loads the list again after mark all as read, because the running answer can be from before it', async () => {
+    it.each([
+      ['answers', 'answers', ['2 read', '1 read']],
+      ['answers', 'fails', ['1 read']],
+      ['fails', 'answers', ['2 read', '1 read']],
+    ])('fetches again when all rows are marked as read during a load that %s, and the new request %s', async (first, second, expected) => {
       sdk.list.mockResolvedValueOnce({ data: [notification(1)] });
       const store = useNotifications();
       await store.loadAll();
       const running = pendingList();
-      const request = store.loadAll();
-      sdk.list.mockResolvedValueOnce({ data: [notification(2, { status: 'read' }), notification(1, { status: 'read' })] });
+      if (second === 'fails') sdk.list.mockRejectedValueOnce(new Error('503'));
+      else sdk.list.mockResolvedValueOnce({ data: [notification(2, { status: 'read' }), notification(1, { status: 'read' })] });
+      const request = store.loadAll().catch(() => undefined);
       await store.markAllAsRead();
       // The server made this answer before the write. Row 2 is not on the screen yet.
-      running.resolve([notification(2), notification(1)]);
+      if (first === 'fails') running.reject(new Error('timeout'));
+      else running.resolve([notification(2), notification(1)]);
       await request;
-      await vi.waitFor(() => expect(sdk.list).toHaveBeenCalledTimes(3));
-      await vi.waitFor(() => expect(store.getAllState.loading).toBe(false));
-      expect(rows(store)).toEqual(['2 read', '1 read']);
+      expect(rows(store)).toEqual(expected);
+      expect(store.getAllState.loading).toBe(false);
     });
 
     it('does not answer a caller from before a reset with the rows of the next session', async () => {

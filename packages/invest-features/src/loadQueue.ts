@@ -1,11 +1,10 @@
-/** The time after which a list or user read fails, so a hung request cannot hold the loads after it. */
+/** The time after which one list or user request fails, so a hung one cannot hold the loads after it. */
 export const LOAD_TIMEOUT_MS = 30_000;
 
 type Load<T> = {
   key: string;
   isStarted: boolean;
-  answer?: Promise<T>;
-  ended: Promise<void>;
+  answer: Promise<T>;
 };
 
 /**
@@ -16,36 +15,34 @@ type Load<T> = {
  * one load, so many calls during a load add only one request.
  */
 export const createLoadQueue = <T>() => {
-  let last: Load<T> | null = null;
+  let loads: Load<T>[] = [];
 
-  const request = (key: string, load: () => Promise<T>): Promise<T> => {
-    if (last?.answer && !last.isStarted && last.key === key) return last.answer;
+  /** `joinRunning` also shares a load that already runs. Use it when any answer is new enough. */
+  const request = (key: string, load: () => Promise<T>, joinRunning = false): Promise<T> => {
+    const shared = loads.find(item => item.key === key && (joinRunning || !item.isStarted));
+    if (shared) return shared.answer;
 
-    const previous = last;
-    let end!: () => void;
+    const previous = loads.at(-1);
+    // The entry is complete before the load starts, because the load can call `request` itself.
+    let settle!: (answer: Promise<T>) => void;
     const entry: Load<T> = {
       key,
-      isStarted: !previous,
-      ended: new Promise((resolve) => { end = resolve; }),
+      isStarted: false,
+      answer: new Promise<T>((resolve) => { settle = resolve; }),
     };
-    last = entry;
-    const start = async () => {
+    loads.push(entry);
+    const start = () => {
       entry.isStarted = true;
-      try {
-        return await load();
-      } finally {
-        if (last === entry) last = null;
-        end();
-      }
+      settle(load().finally(() => { loads = loads.filter(item => item !== entry); }));
     };
-    entry.answer = previous ? previous.ended.then(start) : start();
+    if (previous) previous.answer.then(start, start);
+    else start();
     return entry.answer;
   };
 
   return {
     request,
-    isLoading: () => last !== null,
     /** Lets the next load start at once. Loads that already wait still run, so they must check their session. */
-    reset: () => { last = null; },
+    reset: () => { loads = []; },
   };
 };

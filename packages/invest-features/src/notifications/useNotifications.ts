@@ -103,40 +103,63 @@ export const useNotifications = defineStore('notifications', () => {
   type RowsChange = (rows: INotification[]) => INotification[];
   const listQueue = createLoadQueue<INotification[]>();
   // What changed since the running request started. Its answer may not have it yet.
-  let changesDuringLoad: RowsChange[] = [];
+  let changesDuringLoad: RowsChange[] | null = null;
+  // Grows when all rows are marked as read.
+  let markAllWrites = 0;
   // True once a list answer is applied. Rows alone do not mean that: a live update can come first.
   const isListLoaded = ref(false);
 
   const changeRows = (change: RowsChange) => {
-    if (listQueue.isLoading()) changesDuringLoad.push(change);
+    changesDuringLoad?.push(change);
     getAllState.value.data = keepValidRows(change(getAllState.value.data ?? []));
   };
 
-  /** Loads the list. A call during a load gets the rows of one more load that starts after it. */
-  const loadAll = () => {
-    const generation = resetGeneration;
-    return listQueue.request('list', async () => {
-      // The session of this caller ended while it waited.
-      if (generation !== resetGeneration) return [];
+  const readList = async (isCurrent: () => boolean): Promise<INotification[]> => {
+    // The session of this caller ended while it waited.
+    if (!isCurrent()) return [];
+    getAllState.value.loading = true;
+    getAllState.value.error = null;
+    for (;;) {
+      const writes = markAllWrites;
       const changes: RowsChange[] = [];
       changesDuringLoad = changes;
-      return withCurrentState(getAllState, async (isCurrent) => {
+      try {
         const response = await notificationsResource.list({ timeoutMs: LOAD_TIMEOUT_MS });
         const items = [...response.data] as unknown as INotification[];
         if (!isCurrent()) return items;
+        // This answer can have unread rows from before the write, and nobody can tell which ones.
+        if (writes !== markAllWrites) continue;
+        const rows = keepValidRows(changes.reduce((current, change) => change(current), items));
+        changesDuringLoad = null;
+        getAllState.value.data = rows;
         isListLoaded.value = true;
-        return keepValidRows(changes.reduce((rows, change) => change(rows), items));
-      });
-    });
+        getAllState.value.loading = false;
+        return rows;
+      } catch (error) {
+        if (!isCurrent()) throw error;
+        if (writes !== markAllWrites) continue;
+        changesDuringLoad = null;
+        getAllState.value.error = error instanceof Error ? error : new Error(String(error));
+        getAllState.value.loading = false;
+        throw error;
+      }
+    }
+  };
+
+  /**
+   * Loads the list. A call during a load gets the rows of one more load that starts after it.
+   * A load during which all rows are marked as read fetches again.
+   */
+  const loadAll = () => {
+    const generation = resetGeneration;
+    return listQueue.request('list', () => readList(() => generation === resetGeneration));
   };
 
   const markAllAsReadRequest = async () => withCurrentState(markAllAsReadState, async (isCurrent) => {
     await notificationsResource.markAllRead();
     if (!isCurrent()) return;
-    const read = new Set((getAllState.value.data ?? []).map(item => item.id));
-    changeRows(rows => rows.map(item => (read.has(item.id) ? { ...item, status: 'read' } : item)));
-    // Its answer can have rows that are not here yet, and nobody can tell if they are read.
-    if (listQueue.isLoading()) retryLoad();
+    markAllWrites += 1;
+    changeRows(rows => rows.map(item => ({ ...item, status: 'read' })));
   });
 
   const markAsReadByIdRequest = async (id: number) => withCurrentState(markAsReadByIdState, async (isCurrent) => {
@@ -161,7 +184,7 @@ export const useNotifications = defineStore('notifications', () => {
   const resetAll = () => {
     resetGeneration += 1;
     listQueue.reset();
-    changesDuringLoad = [];
+    changesDuringLoad = null;
     isListLoaded.value = false;
     notificationCache.clear();
     getAllState.value = createInitialActionState<INotification[]>();

@@ -88,8 +88,6 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   let currentProfileRequestId = 0;
   let currentProfileOptionsRequestId = 0;
   const userQueue = createLoadQueue<IUserFormatted>();
-  // The first read of a session while it runs. Callers that start together on page load share it.
-  let firstUserRead: Promise<IUserFormatted> | null = null;
   // Grows on every user or profile write.
   let userWrites = 0;
   // Grows on every reset, so work from an earlier session can tell that it is late.
@@ -220,52 +218,44 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
       return response.data;
     }));
 
-  /** Sends the request again when a write ends during it, because that answer is from before the write. */
-  const requestUser = async (options: GetUserOptions, isCurrent: () => boolean) => {
-    for (;;) {
-      const writes = userWrites;
-      const [result] = await Promise.allSettled([apiClient.get<IUser>('/auth/user', {
-        timeoutMs: LOAD_TIMEOUT_MS,
-        ...(options.authoritative && {
-          params: { refresh: Date.now() },
-          cache: 'no-store' as const,
-          offlineFallback: false,
-          retry: 0,
-        }),
-      })]);
-      if (isCurrent() && writes !== userWrites) continue;
-      if (result.status === 'rejected') throw result.reason;
-      return result.value;
-    }
-  };
-
   const readUser = async (options: GetUserOptions, isCurrent: () => boolean): Promise<IUserFormatted> => {
     if (!isCurrent()) throw new Error('The session ended before the user was read');
     if (!options.background || !getUserState.value.data) getUserState.value.loading = true;
     getUserState.value.error = null;
-    try {
-      const response = await requestUser(options, isCurrent);
-      const user = response.data as IUser;
-      if (!isCurrent()) {
-        // The caches belong to the next session.
-        return new UserFormatter(user, profile => new ProfileFormatter(profile).format()).format();
-      }
-      firstUserRead = null;
-      const formatted = userCache.format(user);
-      profileCache.prune((user.profiles ?? []).filter(profile => Boolean(profile && typeof profile === 'object')));
-      getUserState.value.data = formatted;
-      applyOfflineHydrationMeta(getUserState, response.headers);
-      return formatted;
-    } catch (error) {
-      if (isCurrent()) {
-        // Watchers of the error can retry at once, so they must not join the read that just failed.
-        firstUserRead = null;
+    for (;;) {
+      const writes = userWrites;
+      try {
+        const response = await apiClient.get<IUser>('/auth/user', {
+          timeoutMs: LOAD_TIMEOUT_MS,
+          ...(options.authoritative && {
+            params: { refresh: Date.now() },
+            cache: 'no-store' as const,
+            offlineFallback: false,
+            retry: 0,
+          }),
+        });
+        const user = response.data as IUser;
+        if (!isCurrent()) {
+          // The caches belong to the next session.
+          return new UserFormatter(user, profile => new ProfileFormatter(profile).format()).format();
+        }
+        // This answer is from before a write that ended during the request.
+        if (writes !== userWrites) continue;
+        const formatted = userCache.format(user);
+        profileCache.prune((user.profiles ?? []).filter(profile => Boolean(profile && typeof profile === 'object')));
+        getUserState.value.data = formatted;
+        applyOfflineHydrationMeta(getUserState, response.headers);
+        getUserState.value.loading = false;
+        return formatted;
+      } catch (error) {
+        if (!isCurrent()) throw error;
+        if (writes !== userWrites) continue;
+        // This comes first. A watcher of the error can retry at once and must not join this read.
+        getUserState.value.loading = false;
         getUserState.value.error = error as Error;
         if (!options.preserveDataOnError) getUserState.value.data = undefined;
+        throw error;
       }
-      throw error;
-    } finally {
-      if (isCurrent()) getUserState.value.loading = false;
     }
   };
 
@@ -279,12 +269,15 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
    * - A read from before a reset writes nothing. If it still waits then, it fails without a request.
    */
   const getUser = (options: GetUserOptions = {}): Promise<IUserFormatted> => {
-    const isFirstRead = !options.authoritative && !options.background && !getUserState.value.data;
-    if (isFirstRead && firstUserRead) return firstUserRead;
+    const { data, loading } = getUserState.value;
+    const joinsRunning = !options.authoritative && !options.background && !data && loading;
     const startedIn = session;
-    const answer = userQueue.request(JSON.stringify(options), () => readUser(options, () => startedIn === session));
-    if (isFirstRead) firstUserRead = answer;
-    return answer;
+    const key = [options.authoritative, options.background, options.preserveDataOnError].map(Boolean).join();
+    return userQueue.request(
+      key,
+      () => readUser(options, () => startedIn === session),
+      joinsRunning,
+    );
   };
 
   const setOptimisticUserImageId = (imageLinkId: number) => {
@@ -367,7 +360,6 @@ export const useRepositoryProfiles = defineStore('repository-profiles', () => {
   const resetAll = () => {
     session += 1;
     userQueue.reset();
-    firstUserRead = null;
     profileCache.clear();
     userCache.clear();
     resetActionStates();

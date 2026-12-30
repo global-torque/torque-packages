@@ -69,7 +69,7 @@ describe('profiles repository user refresh', () => {
   it('gives a watcher of a failed shared read a new request', async () => {
     apiClient.get.mockRejectedValueOnce(new Error('Service Unavailable')).mockResolvedValueOnce(response(2));
     const repository = useRepositoryProfiles();
-    let retry: Promise<{ image_link_id?: number | null }> | undefined;
+    let retry: Promise<{ image_link_id?: number | string | null }> | undefined;
     const stop = watch(() => repository.getUserState.error, (error) => { if (error) retry = repository.getUser(); }, { flush: 'sync' });
 
     await expect(repository.getUser()).rejects.toThrow('Service Unavailable');
@@ -122,7 +122,7 @@ describe('profiles repository user refresh', () => {
     apiClient.patch.mockResolvedValue({ data: { phone: '1' } });
     const repository = useRepositoryProfiles();
     void repository.getUser();
-    let seen: Promise<{ image_link_id?: number | null }> | undefined;
+    let seen: Promise<{ image_link_id?: number | string | null }> | undefined;
     const stop = watch(() => repository.setUserState.data, () => { seen = repository.getUser(); }, { flush: 'sync' });
 
     await repository.setUser({} as never);
@@ -168,16 +168,17 @@ describe('profiles repository user refresh', () => {
   });
 
   it('does not hand a read started before a reset to the next session', async () => {
-    apiClient.get
-      .mockImplementationOnce(() => new Promise(() => {}))
-      .mockResolvedValueOnce(response(77));
+    const finishOld = pendingRead();
+    apiClient.get.mockResolvedValueOnce(response(77));
     const repository = useRepositoryProfiles();
 
-    void repository.getUser();
+    const old = repository.getUser();
     repository.resetAll();
 
     await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 77 });
     expect(apiClient.get).toHaveBeenCalledTimes(2);
+    finishOld(42);
+    await old;
   });
 
   it('bypasses browser and offline caches for authoritative refreshes', async () => {
@@ -200,18 +201,20 @@ describe('profiles repository user refresh', () => {
     const finish = [pendingRead(), pendingRead(), pendingRead()];
     const repository = useRepositoryProfiles();
     const plain = repository.getUser();
+    const refresh = repository.getUser({ background: true, preserveDataOnError: true });
     const authoritative = repository.getUser({ authoritative: true });
-    const refreshes = [repository.getUser({ background: true }), repository.getUser({ background: true })];
+    const sameRefresh = repository.getUser({ preserveDataOnError: true, background: true });
     expect(apiClient.get).toHaveBeenCalledTimes(1);
 
     finish[0](42);
     await expect(plain).resolves.toMatchObject({ image_link_id: 42 });
     await vi.waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(2));
     finish[1](88);
-    await expect(authoritative).resolves.toMatchObject({ image_link_id: 88 });
+    await expect(refresh).resolves.toMatchObject({ image_link_id: 88 });
+    await expect(sameRefresh).resolves.toMatchObject({ image_link_id: 88 });
     await vi.waitFor(() => expect(apiClient.get).toHaveBeenCalledTimes(3));
     finish[2](90);
-    for (const user of await Promise.all(refreshes)) expect(user.image_link_id).toBe(90);
+    await expect(authoritative).resolves.toMatchObject({ image_link_id: 90 });
 
     expect(repository.getUserState.data?.image_link_id).toBe(90);
     expect(apiClient.get).toHaveBeenCalledTimes(3);
@@ -244,18 +247,18 @@ describe('profiles repository user refresh', () => {
     expect(repository.getUserState.data).toBeUndefined();
   });
 
-  it('answers both callers when a watcher of the loading state starts its own read', async () => {
-    apiClient.get.mockResolvedValueOnce(response(42)).mockResolvedValueOnce(response(88));
+  it('gives a watcher of the first loading state the running read', async () => {
+    apiClient.get.mockResolvedValueOnce(response(42));
     const repository = useRepositoryProfiles();
-    let inner: Promise<{ image_link_id?: number | null }> | undefined;
+    let inner: Promise<{ image_link_id?: number | string | null }> | undefined;
     const stop = watch(() => repository.getUserState.loading, (loading) => {
-      if (loading && !inner) inner = repository.getUser();
+      if (loading) inner = repository.getUser();
     }, { flush: 'sync' });
 
     await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 42 });
-    await expect(inner).resolves.toMatchObject({ image_link_id: 88 });
+    await expect(inner).resolves.toMatchObject({ image_link_id: 42 });
     stop();
-    expect(repository.getUserState.data?.image_link_id).toBe(88);
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
     expect(repository.getUserState.loading).toBe(false);
   }, 1000);
 
