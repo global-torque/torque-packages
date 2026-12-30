@@ -102,6 +102,8 @@ export const useNotifications = defineStore('notifications', () => {
 
   type RowsChange = (rows: INotification[]) => INotification[];
   let latestList = 0;
+  // True once a list answer is applied. Rows alone do not mean that: a live update can come first.
+  const isListLoaded = ref(false);
   // What changed since the newest list request started. Its answer may not have these changes yet.
   let changesDuringList: RowsChange[] | null = null;
 
@@ -121,6 +123,7 @@ export const useNotifications = defineStore('notifications', () => {
         const response = await notificationsResource.list();
         const items = [...response.data] as unknown as INotification[];
         if (!isCurrent()) return items;
+        isListLoaded.value = true;
         return setFormattedNotifications(changes.reduce((rows, change) => change(rows), items));
       }, () => id === latestList);
     }
@@ -159,6 +162,7 @@ export const useNotifications = defineStore('notifications', () => {
     resetGeneration += 1;
     latestList += 1;
     changesDuringList = null;
+    isListLoaded.value = false;
     formattedNotifications.value = [];
     notificationCache.clear();
     getAllState.value = createInitialActionState<INotification[]>();
@@ -175,8 +179,9 @@ export const useNotifications = defineStore('notifications', () => {
   let loadingStateTimeout: ReturnType<typeof setTimeout> | undefined;
 
   // Watch lightweight state fields only; avoid reacting to full-array identity changes.
+  // A refresh of a loaded list, such as after a push, keeps its rows on the screen.
   watch(() => ({
-    getAllLoading: getAllState.value.loading,
+    getAllLoading: getAllState.value.loading && !(isListLoaded.value && formattedNotifications.value.length > 0),
     markAllLoading: markAllAsReadState.value.loading,
     getAllError: getAllState.value.error,
     markAllError: markAllAsReadState.value.error,
@@ -227,20 +232,24 @@ export const useNotifications = defineStore('notifications', () => {
 
   /* * Loading All Data * */
   const conditionToLoadAllData = computed(() => (
-    !getAllState.value.loading && (formattedNotifications.value.length === 0)
+    !getAllState.value.loading && (!isListLoaded.value || formattedNotifications.value.length === 0)
     && !getAllState.value.error && userLoggedIn.value));
+  // A loaded list stays as it is when only its refresh fails.
+  const isLoadFailed = computed(() => (
+    Boolean(getAllState.value.error) && (!isListLoaded.value || notificationUserLength.value === 0)));
 
+  /** Loads the list for the screen. The state keeps the failure. Callers of `loadAll` get it themselves. */
+  const retryLoad = () => {
+    loadAll().catch(error => reportOfflineReadError(error, 'Failed to load notifications', { source: 'notifications', silent: true }));
+  };
+
+  /** Loads the list if it is needed. After a failure only `retryLoad` sends a new request. */
   const loadData = () => {
-    if (conditionToLoadAllData.value) {
-      // The state keeps the failure. Explicit callers of `loadAll` still get it themselves.
-      loadAll().catch(error => reportOfflineReadError(error, 'Failed to load notifications', { source: 'notifications', silent: true }));
-    }
+    if (conditionToLoadAllData.value) retryLoad();
   };
 
   watch(() => conditionToLoadAllData.value, () => {
-    if (!getAllState.value.data && conditionToLoadAllData.value) {
-      loadData();
-    }
+    if (!isListLoaded.value) loadData();
   });
 
   /* * Page Settings * */
@@ -467,6 +476,9 @@ export const useNotifications = defineStore('notifications', () => {
     notificationsHref,
     loadAll,
     loadData,
+    retryLoad,
+    isListLoaded,
+    isLoadFailed,
     markAllAsRead,
     filterSettings,
     tabsSettings,

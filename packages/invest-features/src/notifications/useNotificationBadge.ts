@@ -30,11 +30,8 @@ export function useNotificationBadge(options: NotificationBadgeOptions) {
       return;
     }
 
-    const isLoading = Boolean(getAllState.value?.loading);
-
-    if (!hasResolvedNotifications.value && !isLoading) {
-      notificationsStore.loadData();
-    }
+    // `loadData` itself skips a running or failed load.
+    if (!notificationsStore.isListLoaded) notificationsStore.loadData();
   });
 
   const displayCount = computed(() => options.count ?? unreadNotificationsCount.value);
