@@ -132,8 +132,6 @@ function normalizeNotificationCandidate(candidate: unknown): NativePushPayloadPa
     || !createdAt
     || !updatedAt
     || !objectName
-    || notificationData.object_id === undefined
-    || notificationData.object_id === null
   ) {
     return null;
   }
@@ -149,8 +147,9 @@ function normalizeNotificationCandidate(candidate: unknown): NativePushPayloadPa
   };
   const recordFields = { ...fields, type: toNonEmptyString(fields.type) ?? type };
   const id = toNotificationId(parsedCandidate.id);
+  const objectId = readNotificationObjectId(notificationData.object_id, fields.object_id);
 
-  if (id === undefined || readNotificationObjectId(notificationData.object_id, fields.object_id) === null) {
+  if (id === undefined || objectId === null) {
     return {
       ok: false,
       reason: 'Native push payload has a malformed or conflicting ID.',
@@ -169,7 +168,7 @@ function normalizeNotificationCandidate(candidate: unknown): NativePushPayloadPa
       id,
       data: {
         obj: objectName,
-        object_id: toNotificationId(notificationData.object_id) ?? 0,
+        object_id: objectId ?? 0,
         fields: recordFields,
       },
     },

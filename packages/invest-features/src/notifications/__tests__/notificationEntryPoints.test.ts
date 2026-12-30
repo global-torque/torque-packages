@@ -97,8 +97,12 @@ it.each([
   ['different investment IDs and an ID of another record', record('investment', 'investment', 124, { profile, object_id: 123 }), '9102', fallback],
   ['a malformed object ID and an ID of another record', record('investment', 'investment', 'invalid', { profile, object_id: 123 }), '9102', fallback],
   ['different wallet IDs and an ID of another record', record('wallet', 'wallet', 457, { profile, object_id: 456 }), '9102', /\/profile\/55\/wallet$/],
-  ['no data.object_id', record('wallet', 'wallet', undefined, { profile, object_id: 456 }), '9101', lookup],
-  ['no data.object_id and an ID of another record', record('wallet', 'wallet', undefined, { profile, object_id: 456 }), '9102', fallback],
+  // Older records can have the object ID only in `fields`.
+  ['no data.object_id on an investment', record('investment', 'investment', undefined, { profile: { ID: '55' }, object_id: '123' }), undefined, /\/profile\/55\/investment\/123\/timeline$/],
+  ['no data.object_id on a profile', record('profile', 'profile', undefined, { object_id: 55 }), undefined, /\/profile\/55\/account$/],
+  ['no data.object_id on a wallet without a profile', record('wallet', 'wallet', undefined, { object_id: 456 }), undefined, fallback],
+  ['no data.object_id and different profile IDs', record('wallet', 'wallet', undefined, { profile: { ID: 55, id: 66 }, object_id: 456 }), undefined, fallback],
+  ['no data.object_id and a malformed profile ID', record('wallet', 'wallet', undefined, { profile: { ID: '055' }, object_id: 456 }), undefined, fallback],
   ['a malformed ID of its own', { ...record('wallet', 'wallet', 456, { profile }), id: '09101' as never }, '9101', lookup],
   ['a malformed ID of its own and no lookup ID', { ...record('wallet', 'wallet', 456, { profile }), id: '09101' as never }, undefined, /\/profile\/55\/wallet$/],
   ['an ID of its own that is not a number', { ...record('wallet', 'wallet', 456, { profile }), id: 'bad' as never }, undefined, /\/profile\/55\/wallet$/],
@@ -229,7 +233,6 @@ it('reads push data that was encoded more than once', () => {
   expect(resolveNativePushTapHref(twice(record('wallet', 'wallet', 456, { profile })), format, fallback)).toMatch(/\/profile\/55\/wallet$/);
 });
 
-// The backend always writes `data.object_id`, so a record without it is not covered here.
 it('sends a push without a lookup ID and an inbox button to the same screen for every ID and event', () => {
   const ids = [0, '', '0', 55, '55', 66, '066', 'bad', -1, 1.5, true];
   const named = [{}, { profile: { ID: 55 } }, { profile_id: '66' }, { profile: { ID: 55, id: 66 } }, { profile: { ID: 'bad' } }];
@@ -237,7 +240,7 @@ it('sends a push without a lookup ID and an inbox button to the same screen for 
   const mismatches: string[] = [];
   for (const type of ['investment', 'wallet', 'profile', 'document', 'general']) {
     for (const obj of ['profile', 'wallet']) {
-      for (const dataId of ids) for (const fieldsId of [undefined, null, ...ids]) for (const name of named) for (const event of events) {
+      for (const dataId of [undefined, null, ...ids]) for (const fieldsId of [undefined, null, ...ids]) for (const name of named) for (const event of events) {
         const notification = record(type, obj, dataId as INotification['data']['object_id'], { ...name, ...event, object_id: fieldsId });
         const inbox = format(notification);
         const push = resolveNativePushTapHref({ data: { notification: JSON.stringify(notification) } }, format, format(record('document', 'filer', 1, {})));
