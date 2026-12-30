@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.5.8 - 2026-12-26
+
+- `useRepositoryProfiles().getUser` shares one request between plain reads that start before any user is loaded, so a page load fetches `/auth/user` once. A read after a user or profile change never joins an older one. Reads after the user is loaded still always fetch.
+- Notifications choose one typed `destination` and build `buttonHref` from it. A host can pass `resolveNotificationHref` to `installInvestmentFeatureLifecycle` to build the URL from its own routes; other hosts keep the configured links. The profile comes from the nested profile or `profile_id`; a wallet or investment ID is no longer used as a profile ID, and a malformed or conflicting profile ID opens Notifications. The object ID is read from `fields.object_id`, or from `data.object_id` when `fields` has none. When either one is malformed or the two differ, an action that takes its ID from them opens Notifications. **Breaking:** `buttonTo`, `objectId` and `profileId` are removed from formatted notifications. Use `buttonHref` for the link, and check `destination.name` before reading its `params`:
+
+  ```ts
+  // Before
+  open(item.buttonTo);
+  if (item.isNotificationInvestment) load(item.profileId, item.objectId);
+
+  // After
+  open(item.buttonHref);
+  if (item.destination.name === 'investment.timeline') {
+    load(item.destination.params.profileId, item.destination.params.id);
+  }
+  ```
+- Notification actions use the object ID as the profile ID only when `data.obj` is `profile`, and open Notifications when it conflicts with the named profile. The notifications cache also reformats a record when `data.obj` or `data.object_id` changes, and View All links through the host destination resolver.
+- The notification button text follows the destination. A profile record of a new user says "See More Details" and opens Account, and a button that opens Notifications says "More Info", also for documents.
+
+## 0.5.7 - 2026-12-25
 
 - Format `reasonable_belief` profiles with a distinct status flag while keeping `isAccreditationApproved` false.
 

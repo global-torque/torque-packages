@@ -1,13 +1,134 @@
 import { capitalizeFirstLetter } from '@global-torque/invest-core/formatting/display';
 import { getInvestDataAppLinks } from '@global-torque/invest-data/service/dataClientConfig';
-import { INotification, IFormattedNotification, INotificationDataFields } from '@global-torque/domain-types/notificationsTypes';
+import type {
+  INotification,
+  IFormattedNotification,
+  INotificationDataFields,
+  NotificationDestination,
+} from '@global-torque/domain-types/notificationsTypes';
 import { assertNotificationShareFields } from '@global-torque/invest-core/notifications/shareFields';
+import { isEmptyNotificationId, readNotificationObjectId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
+import { reportError } from '@global-torque/invest-runtime/error/errorReporting';
 
-const ROUTE_ACCREDITATION_UPLOAD = 'ROUTE_ACCREDITATION_UPLOAD';
-const ROUTE_DASHBOARD_ACCOUNT = 'ROUTE_DASHBOARD_ACCOUNT';
-const ROUTE_DASHBOARD_WALLET = 'ROUTE_DASHBOARD_WALLET';
-const ROUTE_INVESTMENT_TIMELINE = 'ROUTE_INVESTMENT_TIMELINE';
-const ROUTE_NOTIFICATIONS = 'ROUTE_NOTIFICATIONS';
+/** Builds a host URL for a destination. Returns undefined to use the configured links. */
+export type NotificationDestinationHrefResolver = (destination: NotificationDestination) => string | undefined;
+
+let destinationHrefResolver: NotificationDestinationHrefResolver | undefined;
+
+/** A host registers its resolver here, so its route registry owns notification URLs. */
+export function setNotificationDestinationHrefResolver(resolver: NotificationDestinationHrefResolver | undefined): void {
+  destinationHrefResolver = resolver;
+}
+
+/**
+ * The profile named by the record: the nested profile or `profile_id`.
+ * `null` means a named profile is malformed or the names conflict, so no other ID
+ * may stand in for it.
+ */
+function namedProfileId(fields: INotificationDataFields): number | null | undefined {
+  const values = [fields.profile?.ID, fields.profile?.id, fields.profile_id].filter(value => !isEmptyNotificationId(value));
+  const ids = values.map(toNotificationId);
+  if (ids.some(id => id === undefined)) return null;
+  if (new Set(ids).size > 1) return null;
+  return ids[0];
+}
+
+/**
+ * The profile of a profile record. Only a profile record may use its object ID as
+ * the profile ID, and a named profile that differs from it is a conflict.
+ */
+function profileRecordId(namedId: number | null | undefined, objectId: number | null | undefined): number | undefined {
+  if (namedId === null || objectId === null) return undefined;
+  if (namedId === undefined) return objectId;
+  return objectId === undefined || objectId === namedId ? namedId : undefined;
+}
+
+/**
+ * Chooses where a notification action leads. The order matters: a failed funding
+ * on a wallet goes to Contact, not to the wallet. Without a valid ID the action
+ * opens Notifications rather than a guessed screen. A malformed or
+ * conflicting object ID stops only the screens that take their ID from it.
+ */
+export function selectNotificationDestination(notification: INotification): NotificationDestination {
+  const type = (notification?.type || '').toLowerCase();
+  const fields = notification?.data?.fields ?? ({} as INotificationDataFields);
+  const objectId = readNotificationObjectId(notification?.data?.object_id, fields.object_id);
+  const namedId = namedProfileId(fields);
+  const profileId = namedId ?? undefined;
+  const isInvestment = type.includes('investment');
+  const isWallet = type.includes('wallet');
+  // `data.obj` names what the object ID belongs to. On a wallet, investment or
+  // document the object ID is that object, so only a named profile may supply the profile.
+  const ownProfileId = notification?.data?.obj === 'profile' ? profileRecordId(namedId, objectId) : profileId;
+
+  if (fields.kyc_status === 'declined' || fields.funding_status === 'failed') {
+    return { name: 'contact' };
+  }
+  if (fields.accreditation_status === 'declined' || fields.accreditation_status === 'expired') {
+    return ownProfileId
+      ? { name: 'profile.accreditation', params: { profileId: ownProfileId } }
+      : { name: 'notifications' };
+  }
+  if (isInvestment) {
+    return profileId && objectId
+      ? { name: 'investment.timeline', params: { profileId, id: objectId } }
+      : { name: 'notifications' };
+  }
+  if (type.includes('document')) return { name: 'notifications' };
+  if (isWallet) {
+    return ownProfileId
+      ? { name: 'profile.wallet', params: { profileId: ownProfileId } }
+      : { name: 'notifications' };
+  }
+  if (type.includes('profile')) {
+    return ownProfileId
+      ? { name: 'profile.account', params: { profileId: ownProfileId } }
+      : { name: 'notifications' };
+  }
+  if (fields.profile?.kyc_status === 'new') return { name: 'offers' };
+  return { name: 'notifications' };
+}
+
+/** The label follows the destination, so a button never names another screen. */
+const DESTINATION_BUTTON_TEXT: Record<NotificationDestination['name'], string> = {
+  contact: 'Contact Us',
+  offers: 'Start Investing',
+  'profile.accreditation': 'Provide info',
+  'investment.timeline': 'See More Details',
+  'profile.wallet': 'See More Details',
+  'profile.account': 'See More Details',
+  notifications: 'More Info',
+};
+
+/** The URL for a destination: the host resolver first, then the configured links. */
+export function getNotificationDestinationHref(destination: NotificationDestination): string {
+  try {
+    const resolved = destinationHrefResolver?.(destination)?.trim();
+    if (resolved) return resolved;
+  }
+  catch (error) {
+    // A host that cannot build this route must not break the whole inbox.
+    reportError(error, 'Failed to build a notification link', { source: 'notifications', silent: true });
+  }
+
+  const links = getInvestDataAppLinks();
+  switch (destination.name) {
+    case 'contact': return links.contactUs;
+    case 'offers': return links.offers;
+    case 'profile.accreditation': return links.profileAccreditation(destination.params.profileId);
+    case 'investment.timeline':
+      return links.investmentTimeline(destination.params.profileId, String(destination.params.id));
+    case 'profile.wallet': return links.profileWallet(destination.params.profileId);
+    case 'profile.account': return links.profileAccount(destination.params.profileId);
+    case 'notifications': return links.notifications;
+    default: {
+      // A new destination must get a configured link here.
+      const unknownDestination: never = destination;
+      void unknownDestination;
+      return links.notifications;
+    }
+  }
+}
 
 export class NotificationFormatter {
   private readonly notification: INotification;
@@ -31,10 +152,6 @@ export class NotificationFormatter {
     const isNotificationProfile = this.typeLower.includes('profile');
     const isNotificationUser = this.typeLower.includes('user');
 
-    const objectId = Number(this.fields.object_id || 0);
-    const profileId = (this.fields.profile as { ID?: number; id?: number } | undefined)?.ID
-      || this.fields.profile?.id
-      || objectId;
     const kycDeclined = this.fields.kyc_status === 'declined';
     const accreditationDeclined = this.fields.accreditation_status === 'declined';
     const accreditationExpired = this.fields.accreditation_status === 'expired';
@@ -52,19 +169,6 @@ export class NotificationFormatter {
       tagBackground = 'red-light';
     }
 
-    let buttonText = 'More Info';
-    if (kycDeclined || isFundsFailed) {
-      buttonText = 'Contact Us';
-    } else if (accreditationDeclined || accreditationExpired) {
-      buttonText = 'Provide info';
-    } else if (isStart) {
-      buttonText = 'Start Investing';
-    } else if (isNotificationInvestment || isNotificationProfile || isNotificationWallet) {
-      buttonText = 'See More Details';
-    } else if (isNotificationDocument) {
-      buttonText = 'Review Document';
-    }
-
     const tagText = isNotificationProfile
       ? 'Investment Profile'
       : isNotificationUser
@@ -72,48 +176,7 @@ export class NotificationFormatter {
         : capitalizeFirstLetter(this.notification?.type || '');
     const isUnread = this.notification?.status.toLowerCase() === 'unread';
 
-    let buttonTo: string | { name: string; params?: { profileId: number; id?: number } } = {
-      name: ROUTE_NOTIFICATIONS,
-    };
-    const links = getInvestDataAppLinks();
-    let buttonHref = links.notifications;
-
-    if (kycDeclined || isFundsFailed) {
-      buttonTo = links.contactUs;
-      buttonHref = links.contactUs;
-    } else if (accreditationDeclined || accreditationExpired) {
-      buttonTo = {
-        name: ROUTE_ACCREDITATION_UPLOAD,
-        params: { profileId },
-      };
-      buttonHref = links.profileAccreditation(profileId);
-    } else if (isNotificationInvestment) {
-      buttonTo = {
-        name: ROUTE_INVESTMENT_TIMELINE,
-        params: { profileId, id: objectId },
-      };
-      buttonHref = links.investmentTimeline(profileId, String(objectId));
-    } else if (isNotificationDocument) {
-      buttonTo = {
-        name: ROUTE_NOTIFICATIONS,
-      };
-      buttonHref = links.notifications;
-    } else if (isNotificationWallet) {
-      buttonTo = {
-        name: ROUTE_DASHBOARD_WALLET,
-        params: { profileId },
-      };
-      buttonHref = links.profileWallet(profileId);
-    } else if (isNotificationProfile) {
-      buttonTo = {
-        name: ROUTE_DASHBOARD_ACCOUNT,
-        params: { profileId },
-      };
-      buttonHref = links.profileAccount(profileId);
-    } else if (isStart) {
-      buttonTo = links.offers;
-      buttonHref = links.offers;
-    }
+    const destination = selectNotificationDestination(this.notification);
 
     return {
       ...this.notification,
@@ -123,19 +186,17 @@ export class NotificationFormatter {
       isNotificationWallet,
       isNotificationProfile,
       isNotificationUser,
-      objectId,
-      profileId,
       kycDeclined,
       accreditationDeclined,
       accreditationExpired,
       isStart,
       isFundsFailed,
       tagBackground,
-      buttonText,
+      buttonText: DESTINATION_BUTTON_TEXT[destination.name],
       tagText,
       isUnread,
-      buttonTo: buttonTo as unknown as string,
-      buttonHref,
+      destination,
+      buttonHref: getNotificationDestinationHref(destination),
     };
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@global-torque/invest-core",
   "private": false,
-  "version": "0.5.7",
+  "version": "0.5.8",
   "description": "Pure investment policy, calculations, formatters, and schema helpers.",
   "license": "MIT",
   "engines": { "node": ">=24.21.0" },
@@ -37,6 +37,7 @@
     "./offer/metrics": "./src/offer/metrics.ts",
     "./offer/formatter": "./src/offer/formatter.ts",
     "./onboarding/intents": "./src/onboarding/intents.ts",
+    "./notifications/ids": "./src/notifications/ids.ts",
     "./notifications/shareFields": "./src/notifications/shareFields.ts",
     "./profiles/formatting": "./src/profiles/formatting.ts",
     "./profiles/avatarInitial": "./src/profiles/avatarInitial.ts",
@@ -71,7 +72,7 @@
   },
   "dependencies": {
     "@types/lodash-es": "^4.17.12",
-    "@global-torque/domain-types": "0.5.7",
+    "@global-torque/domain-types": "0.5.8",
     "ajv": "^8.20.0",
     "ajv-errors": "^3.0.0",
     "ajv-formats": "^3.0.1",

@@ -1,4 +1,5 @@
 import type { INotification } from '@global-torque/domain-types/notificationsTypes';
+import { isEmptyNotificationId, readNotificationObjectId, toNotificationId } from '@global-torque/invest-core/notifications/ids';
 
 export const NATIVE_PUSH_EXPLAINER_STATE_KEY = 'invest-pro:native-push:explainer-decision';
 export const NATIVE_PUSH_PERMISSION_STATE_KEY = 'invest-pro:native-push:permission-decision';
@@ -16,7 +17,12 @@ export type NativePushFlowAction = 'noop' | 'show-explainer' | 'request-permissi
 
 export type NativePushPayloadParseResult =
   | { ok: true; notification: INotification }
-  | { ok: false; reason: string };
+  | {
+    ok: false;
+    reason: string;
+    /** A record whose own ID or object ID is not valid. A tap can still route it, the inbox must not store it. */
+    unverifiedRecord?: unknown;
+  };
 
 export interface NativePushRuntimeInfo {
   isNativePlatform: boolean;
@@ -50,20 +56,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Decodes JSON text, also when it was encoded more than once. */
 function parseObjectCandidate(value: unknown): unknown {
   if (typeof value !== 'string') {
     return value;
   }
 
   try {
-    return JSON.parse(value);
+    return parseObjectCandidate(JSON.parse(value));
   } catch {
     return value;
   }
 }
 
 function toFiniteNumber(value: unknown): number | null {
-  if (typeof value === 'string' && !value.trim()) {
+  if ((typeof value === 'string' && !value.trim()) || (typeof value === 'object' && value !== null)) {
     return null;
   }
 
@@ -94,7 +101,7 @@ function normalizeNotificationData(value: unknown): Record<string, unknown> | nu
   };
 }
 
-function normalizeNotificationCandidate(candidate: unknown): INotification | null {
+function normalizeNotificationCandidate(candidate: unknown): NativePushPayloadParseResult | null {
   const parsedCandidate = parseObjectCandidate(candidate);
 
   if (!isRecord(parsedCandidate)) {
@@ -108,7 +115,6 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
     return null;
   }
 
-  const id = toFiniteNumber(parsedCandidate.id);
   const userId = toFiniteNumber(parsedCandidate.user_id);
   const content = toNonEmptyString(parsedCandidate.content);
   const status = toNonEmptyString(parsedCandidate.status);
@@ -116,10 +122,9 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
   const createdAt = toNonEmptyString(parsedCandidate.created_at);
   const updatedAt = toNonEmptyString(parsedCandidate.updated_at);
   const objectName = toNonEmptyString(notificationData.obj);
-  const objectId = toFiniteNumber(notificationData.object_id);
 
   if (
-    id === null
+    parsedCandidate.id === undefined
     || userId === null
     || !content
     || !status
@@ -127,28 +132,45 @@ function normalizeNotificationCandidate(candidate: unknown): INotification | nul
     || !createdAt
     || !updatedAt
     || !objectName
-    || objectId === null
+    || notificationData.object_id === undefined
+    || notificationData.object_id === null
   ) {
     return null;
   }
 
   const fields = notificationData.fields as Record<string, unknown>;
-  const fieldsType = toNonEmptyString(fields.type) ?? type;
-
-  return {
-    id,
+  const record = {
     user_id: userId,
     content,
     status,
     type,
     created_at: createdAt,
     updated_at: updatedAt,
-    data: {
-      obj: objectName,
-      object_id: objectId,
-      fields: {
-        ...fields,
-        type: fieldsType,
+  };
+  const recordFields = { ...fields, type: toNonEmptyString(fields.type) ?? type };
+  const id = toNotificationId(parsedCandidate.id);
+
+  if (id === undefined || readNotificationObjectId(notificationData.object_id, fields.object_id) === null) {
+    return {
+      ok: false,
+      reason: 'Native push payload has a malformed or conflicting ID.',
+      unverifiedRecord: {
+        ...record,
+        id: parsedCandidate.id,
+        data: { obj: objectName, object_id: notificationData.object_id, fields: recordFields },
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    notification: {
+      ...record,
+      id,
+      data: {
+        obj: objectName,
+        object_id: toNotificationId(notificationData.object_id) ?? 0,
+        fields: recordFields,
       },
     },
   };
@@ -363,15 +385,15 @@ export function clearNativePushTokenSyncState(storage: StorageLike) {
 }
 
 export function parseNativePushNotificationPayload(payload: unknown): NativePushPayloadParseResult {
-  for (const candidate of collectPayloadCandidates(payload)) {
-    const notification = normalizeNotificationCandidate(candidate);
+  let unverified: NativePushPayloadParseResult | undefined;
 
-    if (notification) {
-      return { ok: true, notification };
-    }
+  for (const candidate of collectPayloadCandidates(payload)) {
+    const result = normalizeNotificationCandidate(candidate);
+    if (result?.ok) return result;
+    unverified ??= result ?? undefined;
   }
 
-  return {
+  return unverified ?? {
     ok: false,
     reason: 'Native push payload did not include a full notification object.',
   };
@@ -386,4 +408,79 @@ export function resolveNativePushDestination(
   fallback = NATIVE_PUSH_NOTIFICATIONS_FALLBACK_PATH,
 ): string {
   return typeof destination === 'string' && destination.trim() ? destination : fallback;
+}
+
+/** The host owns the inbox URL, so its own query and hash stay. */
+function withLookupId(href: string, id: string): string {
+  const [, path = '', query = '', hash = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(href) ?? [];
+  const params = new URLSearchParams(query);
+  params.set('notification_id', id);
+  return `${path}?${params}${hash}`;
+}
+
+const EMBEDDED_RECORD_KEYS = [
+  'notification',
+  'notificationPayload',
+  'notification_payload',
+  'notification_payload_json',
+  'native_push_notification',
+  'payload',
+  'raw',
+];
+const RECORD_KEYS = ['obj', 'object_id', 'fields', 'content', 'type', 'status', 'user_id', 'created_at', 'updated_at'];
+
+/**
+ * The own IDs of the notification records in the push as text, however broken the rest of a
+ * record is. Without an embedded record the push data can be the record itself. Then its `id`
+ * counts only next to another part of a record: alone it can be the ID of the push message.
+ */
+function readRecordIds(payload: unknown, parsedRecord: unknown): string[] {
+  const message = parseObjectCandidate(payload);
+  if (!isRecord(message)) return [];
+  const data = parseObjectCandidate(message.data);
+  const containers = [message, data].filter(isRecord);
+  const embedded = containers
+    .flatMap(container => EMBEDDED_RECORD_KEYS.map(key => parseObjectCandidate(container[key])))
+    .filter(value => isRecord(value) && value.id !== undefined);
+  const flat = containers.filter(container => (
+    RECORD_KEYS.some(key => container[key] !== undefined) || (container === data && container.data !== undefined)
+  ));
+  const ids = [parsedRecord, ...(embedded.length ? embedded : flat)]
+    .map(value => (isRecord(value) ? value.id : undefined))
+    .filter(id => !isEmptyNotificationId(id))
+    .map(id => (typeof id === 'string' ? id : JSON.stringify(id)).replace(/^0+/, ''));
+  return [...new Set(ids)];
+}
+
+/**
+ * The URL of a push tap. A valid record opens its own screen. When it names none, or its IDs are
+ * not valid, the inbox looks the record up by `notification_id`. Without that ID the tap opens
+ * what the inbox button of the same record opens.
+ */
+export function resolveNativePushTapHref(
+  payload: unknown,
+  formatHref: (record: unknown) => string | undefined,
+  fallback: string,
+): string {
+  const result = parseNativePushNotificationPayload(payload);
+  const data = parseObjectCandidate(isRecord(payload) ? payload.data : undefined);
+  const suppliedId = isRecord(data) && typeof data.notification_id === 'string'
+    && toNotificationId(data.notification_id) !== undefined
+    ? data.notification_id
+    : undefined;
+  const record = result.ok ? result.notification : result.unverifiedRecord;
+  const recordIds = readRecordIds(payload, record);
+  // Nobody can tell which of two records the push is about.
+  if (recordIds.length > 1) return fallback;
+  // A lookup ID that names another record must not replace the one in the payload.
+  const lookupId = recordIds.every(id => id === suppliedId) ? suppliedId : undefined;
+  const lookupHref = lookupId ? withLookupId(fallback, lookupId) : fallback;
+
+  if (!record || (!result.ok && lookupId)) return lookupHref;
+  try {
+    const href = resolveNativePushDestination(formatHref(record), fallback);
+    return href === fallback ? lookupHref : href;
+  } catch {
+    return lookupHref;
+  }
 }

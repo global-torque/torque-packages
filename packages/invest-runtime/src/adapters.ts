@@ -32,7 +32,8 @@ export interface RuntimeProfilesAdapter {
   resetSelectedProfile: () => void;
   resetAccountData?: () => void;
   resetProfileData: () => void;
-  loadUserProfiles: () => Promise<void> | void;
+  /** Callers only await it, so a host may resolve with its loaded data. */
+  loadUserProfiles: () => Promise<unknown> | void;
 }
 
 export interface RuntimeProfileRepositoryStore {
@@ -86,7 +87,7 @@ export interface RuntimeWalletSettingsModel {
   walletId: Ref<number>;
   createLinkExchangeState: Ref<ActionState<{
     access_token?: string;
-    accounts?: Array<{ account_id?: string; name?: string; mask?: string }>;
+    accounts?: Array<{ account_id?: string; name?: string; mask?: string | null }>;
   } | undefined>>;
   createLinkTokenState: Ref<ActionState<{ link_token?: string } | undefined>>;
   createLinkToken: (profileId: number) => Promise<unknown>;
@@ -162,7 +163,8 @@ export interface RuntimeInvestmentAdapter {
   getCurrentInvestmentId: () => string | number | undefined;
   isCurrentInvestmentComplete?: (investmentId: string) => boolean;
   clearCurrentInvestment?: () => void;
-  loadInvestment: (investmentId: string) => Promise<void>;
+  /** Callers only await it, so a host may resolve with the loaded investment. */
+  loadInvestment: (investmentId: string) => Promise<unknown>;
   getInvestUnconfirmed: (
     slug: string,
     profileId: number | string,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.8 - 2026-12-26
+
+- Reissue the required framework release cohort without contract changes.
+
 ## 0.5.6 - 2026-12-09
 
 - Reissue the required framework release cohort without contract changes.

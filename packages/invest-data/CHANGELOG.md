@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.5.8 - 2026-12-26
+
+- Reissue the required framework release cohort without contract changes.
+
+## 0.5.7 - 2026-12-25
 
 - Added an optional `force` flag to `fetchObjectTree` to request HTTP cache revalidation.
 

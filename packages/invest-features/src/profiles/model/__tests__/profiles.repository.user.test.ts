@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { watch } from 'vue';
 import { useRepositoryProfiles } from '../profiles.repository.ts';
 
 const apiClient = vi.hoisted(() => ({
@@ -28,6 +29,157 @@ describe('profiles repository user refresh', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     apiClient.get.mockReset();
+  });
+
+  it('shares one request between plain reads that start before any user is loaded', async () => {
+    let finish!: (value: ReturnType<typeof response>) => void;
+    apiClient.get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const repository = useRepositoryProfiles();
+
+    const fromGuard = repository.getUser();
+    const fromStore = repository.getUser();
+    finish(response(42));
+
+    await expect(fromGuard).resolves.toMatchObject({ image_link_id: 42 });
+    await expect(fromStore).resolves.toMatchObject({ image_link_id: 42 });
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a new request after a shared first read fails', async () => {
+    apiClient.get
+      .mockRejectedValueOnce(new Error('Service Unavailable'))
+      .mockResolvedValueOnce(response(42));
+    const repository = useRepositoryProfiles();
+
+    await Promise.all([
+      expect(repository.getUser()).rejects.toThrow('Service Unavailable'),
+      expect(repository.getUser()).rejects.toThrow('Service Unavailable'),
+    ]);
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 42 });
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a watcher of a failed shared read a new request', async () => {
+    apiClient.get.mockRejectedValueOnce(new Error('Service Unavailable')).mockResolvedValueOnce(response(2));
+    const repository = useRepositoryProfiles();
+    let retry: Promise<{ image_link_id?: number }> | undefined;
+    watch(() => repository.getUserState.error, (error) => { if (error) retry = repository.getUser(); }, { flush: 'sync' });
+
+    await expect(repository.getUser()).rejects.toThrow('Service Unavailable');
+
+    expect(retry).toBeDefined();
+    await expect(retry).resolves.toMatchObject({ image_link_id: 2 });
+    expect(repository.getUserState.data?.image_link_id).toBe(2);
+    expect(repository.getUserState.loading).toBe(false);
+  });
+
+  it('does not join a first read that a newer request superseded', async () => {
+    apiClient.get
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockRejectedValueOnce(new Error('Service Unavailable'))
+      .mockResolvedValueOnce(response(42));
+    const repository = useRepositoryProfiles();
+
+    void repository.getUser();
+    await expect(repository.getUser({ authoritative: true })).rejects.toThrow('Service Unavailable');
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 42 });
+    expect(repository.getUserState.data).toMatchObject({ image_link_id: 42 });
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('fetches again for every read once a user is loaded, so a read after a change is fresh', async () => {
+    apiClient.get.mockResolvedValueOnce(response(42)).mockResolvedValueOnce(response(43)).mockResolvedValueOnce(response(44));
+    const repository = useRepositoryProfiles();
+    await repository.getUser();
+
+    const first = repository.getUser();
+    const second = repository.getUser();
+    await Promise.all([first, second]);
+
+    expect(apiClient.get).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['setUser', (r: ReturnType<typeof useRepositoryProfiles>) => r.setUser({} as never)],
+    ['updateUserData', (r: ReturnType<typeof useRepositoryProfiles>) => r.updateUserData({})],
+    ['setProfileById', (r: ReturnType<typeof useRepositoryProfiles>) => r.setProfileById({} as never, 'individual', 1)],
+    ['setProfile', (r: ReturnType<typeof useRepositoryProfiles>) => r.setProfile({} as never, 'individual')],
+  ])('does not answer a read after %s with a read that started before it', async (_, change) => {
+    let finishOld!: (value: ReturnType<typeof response>) => void;
+    apiClient.get
+      .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+      .mockResolvedValueOnce(response(2));
+    apiClient.patch.mockResolvedValue({ data: {} });
+    apiClient.post.mockResolvedValue({ data: {} });
+    const repository = useRepositoryProfiles();
+
+    const old = repository.getUser();
+    await change(repository);
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 2 });
+    finishOld(response(1));
+    await old;
+
+    expect(repository.getUserState.data?.image_link_id).toBe(2);
+  });
+
+  it('answers a watcher of a finished write with a new read', async () => {
+    apiClient.get.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce(response(2));
+    apiClient.patch.mockResolvedValue({ data: { phone: '1' } });
+    const repository = useRepositoryProfiles();
+    void repository.getUser();
+    let seen: Promise<{ image_link_id?: number }> | undefined;
+    watch(() => repository.setUserState.data, () => { seen = repository.getUser(); }, { flush: 'sync' });
+
+    await repository.setUser({} as never);
+
+    expect(seen).toBeDefined();
+    await expect(seen).resolves.toMatchObject({ image_link_id: 2 });
+  });
+
+  it('does not join an older read after a write fails, because the server may have applied it', async () => {
+    apiClient.get.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce(response(2));
+    apiClient.patch.mockRejectedValue(new Error('Gateway Timeout'));
+    const repository = useRepositoryProfiles();
+    void repository.getUser();
+
+    await expect(repository.setUser({} as never)).rejects.toThrow('Gateway Timeout');
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 2 });
+  });
+
+  it('keeps the shared read of the next session when a write from the previous one ends', async () => {
+    let finishWrite!: (value: unknown) => void;
+    let finishRead!: (value: ReturnType<typeof response>) => void;
+    apiClient.patch.mockReturnValueOnce(new Promise(resolve => { finishWrite = resolve; }));
+    apiClient.get.mockReturnValueOnce(new Promise(resolve => { finishRead = resolve; }));
+    const repository = useRepositoryProfiles();
+
+    const write = repository.setUser({} as never).catch(() => undefined);
+    repository.resetAll();
+    const first = repository.getUser();
+    finishWrite({ data: {} });
+    await write;
+    const second = repository.getUser();
+    finishRead(response(7));
+
+    await expect(first).resolves.toMatchObject({ image_link_id: 7 });
+    await expect(second).resolves.toMatchObject({ image_link_id: 7 });
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not hand a read started before a reset to the next session', async () => {
+    apiClient.get
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce(response(77));
+    const repository = useRepositoryProfiles();
+
+    void repository.getUser();
+    repository.resetAll();
+
+    await expect(repository.getUser()).resolves.toMatchObject({ image_link_id: 77 });
+    expect(apiClient.get).toHaveBeenCalledTimes(2);
   });
 
   it('bypasses browser and offline caches for authoritative refreshes', async () => {

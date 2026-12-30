@@ -11,4 +11,7 @@ export {
   type NotificationBadgeOptions,
   type NotificationBadgePosition,
 } from './useNotificationBadge.ts';
-export { NotificationFormatter } from './notificationFormatter.ts';
+export {
+  NotificationFormatter,
+  type NotificationDestinationHrefResolver,
+} from './notificationFormatter.ts';

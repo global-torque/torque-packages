@@ -22,7 +22,9 @@ vi.mock('@global-torque/ui-kit/breakpoints', () => ({
   useBreakpoints: () => ({ isTablet: ref(false) }),
 }));
 vi.mock('@global-torque/invest-runtime/error/errorReporting', () => ({ reportError }));
+const getNotificationDestinationHref = vi.hoisted(() => vi.fn(() => '/host/notifications'));
 vi.mock('../notificationFormatter.ts', () => ({
+  getNotificationDestinationHref,
   NotificationFormatter: class {
     constructor(private readonly notification: INotification) {}
     format() {
@@ -115,6 +117,23 @@ describe('useNotifications', () => {
     expect(store.formattedNotifications.find(item => item.id === 5)?.content).toBe('Replacement');
     expect(store.notificationUserData.map(item => item.id)).toEqual([5]);
     expect(store.unreadNotificationsCount).toBe(1);
+  });
+
+  it('formats a notification again when only its object ID changes', () => {
+    const store = useNotifications();
+    const withObjectId = (objectId: number) => notification(5, {
+      data: { obj: 'profile', object_id: objectId, fields: { type: 'profile_update' } },
+    });
+
+    store.updateNotificationsData(withObjectId(0));
+    store.updateNotificationsData(withObjectId(55));
+
+    expect(store.formattedNotifications.find(item => item.id === 5)?.data.object_id).toBe(55);
+  });
+
+  it('links View All through the host destination resolver', () => {
+    expect(useNotifications().notificationsHref).toBe('/host/notifications');
+    expect(getNotificationDestinationHref).toHaveBeenCalledWith({ name: 'notifications' });
   });
 
   it('resets server state, filters, cache, and sidebar state', async () => {

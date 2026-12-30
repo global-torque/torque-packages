@@ -273,6 +273,26 @@ describe('nativePushCore', () => {
     }
   });
 
+  it.each([
+    // data.object_id, fields.object_id, parsed ID (null: rejected)
+    [55, 55, 55], ['55', 55, 55], [55, '55', 55], ['55', undefined, 55], [55, 0, 55], [55, '', 55],
+    [0, 123, 0], ['0', undefined, 0], ['', 123, 0], [0, 0, 0],
+    [undefined, 123, null], [null, 123, null],
+    ['0123', 123, null], ['12a', undefined, null], [-1, 123, null], [1.5, undefined, null], [2 ** 53, undefined, null],
+    [123, '0123', null], [0, 'abc', null], [124, 123, null], ['124', 123, null],
+  ])('reads object IDs data=%s fields=%s as %s', (dataObjectId, fieldsObjectId, expected) => {
+    const result = parseNativePushNotificationPayload({
+      ...validNotification,
+      data: { ...validNotification.data, object_id: dataObjectId, fields: { ...validNotification.data.fields, object_id: fieldsObjectId } },
+    });
+
+    expect(result.ok ? result.notification.data.object_id : null).toBe(expected);
+  });
+
+  it.each([true, 1.5, -1, 0, '0101', 2 ** 53, null])('rejects a record whose own ID is %s', (id) => {
+    expect(parseNativePushNotificationPayload({ ...validNotification, id }).ok).toBe(false);
+  });
+
   it('rejects partial payloads and selects foreground refresh behavior', () => {
     const result = parseNativePushNotificationPayload({
       data: {

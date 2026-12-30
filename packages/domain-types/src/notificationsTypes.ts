@@ -18,6 +18,12 @@ export interface INotificationToken {
   balance_type?: 'rwa_asset' | 'tradable_crypto';
 }
 
+/** The profile inside a notification. Producers send only some of its fields, often just `ID`. */
+export interface INotificationProfile extends Partial<Omit<IProfileIndividual, 'id'>> {
+  ID?: number | string;
+  id?: number | string;
+}
+
 export interface INotificationDataFields {
   kyc_status?: InvestKycTypes;
   accreditation_status?: AccreditationTypes;
@@ -30,10 +36,11 @@ export interface INotificationDataFields {
   balance?: number;
   inc_balance?: number;
   out_balance?: number;
-  profile?: IProfileIndividual;
+  profile?: INotificationProfile;
   confirmed_shares?: string;
   subscribed_shares?: string;
-  type: string;
+  /** Some producers send the type only on the record itself. */
+  type?: string;
   transaction_tx?: string | null;
   submission_status?: string | null;
   created_at?: string;
@@ -50,7 +57,7 @@ export interface INotificationDataFields {
     effect_kind?: string;
     effect_index?: number | string;
   } | null;
-  profile_id?: number | null;
+  profile_id?: number | string | null;
   block_number?: number | null;
   block_timestamp?: string | null;
   block_hash?: string | null;
@@ -83,7 +90,8 @@ export interface INotificationDataFields {
 
 interface INotificationData {
   obj: string;
-  object_id: number;
+  /** Always set on new records. Older ones can have it only in `fields.object_id`. */
+  object_id?: number | string | null;
   fields: INotificationDataFields;
 }
 
@@ -98,6 +106,16 @@ export interface INotification {
   updated_at: string;
 }
 
+/** Where a notification action leads. Each host turns it into its own URL. */
+export type NotificationDestination =
+  | { name: 'notifications' }
+  | { name: 'investment.timeline'; params: { profileId: number; id: number } }
+  | { name: 'profile.wallet'; params: { profileId: number } }
+  | { name: 'profile.account'; params: { profileId: number } }
+  | { name: 'profile.accreditation'; params: { profileId: number } }
+  | { name: 'offers' }
+  | { name: 'contact' };
+
 export interface IFormattedNotification extends INotification {
   isNotificationInvestment: boolean;
   isNotificationDocument: boolean;
@@ -105,8 +123,6 @@ export interface IFormattedNotification extends INotification {
   isNotificationWallet: boolean;
   isNotificationProfile: boolean;
   isNotificationUser: boolean;
-  objectId: number;
-  profileId: number;
   kycDeclined: boolean;
   accreditationDeclined: boolean;
   accreditationExpired: boolean;
@@ -116,6 +132,6 @@ export interface IFormattedNotification extends INotification {
   buttonText: string;
   tagText: string;
   isUnread: boolean;
-  buttonTo: string;
+  destination: NotificationDestination;
   buttonHref: string;
 }

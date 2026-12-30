@@ -12,10 +12,14 @@ import {
 } from '@global-torque/invest-widgets/providers';
 import { storeToRefs } from 'pinia';
 import { useNotifications } from '../notifications/useNotifications.ts';
-import { NotificationFormatter } from '../notifications/notificationFormatter.ts';
+import {
+  NotificationFormatter,
+  getNotificationDestinationHref,
+  setNotificationDestinationHrefResolver,
+  type NotificationDestinationHrefResolver,
+} from '../notifications/notificationFormatter.ts';
 import VNotificationBadge from '../notifications/components/VNotificationBadge.vue';
 import VNotificationSidebar from '../notifications/components/VNotificationSidebar.vue';
-import { getInvestDataAppLinks } from '@global-torque/invest-data/service/dataClientConfig';
 import { useAccreditationAlert } from '../accreditation/logic/useAccreditationAlert.ts';
 import { useAccreditationStatus } from '../accreditation/store/useAccreditationStatus.ts';
 import { useAccreditationModel } from '../accreditation/useAccreditationModel.ts';
@@ -29,9 +33,16 @@ import { reportError } from '@global-torque/invest-runtime/error/errorReporting'
 
 let installed = false;
 
+export type InvestmentFeatureLifecycleOptions = {
+  /** Builds notification URLs from the host's route registry. Hosts without it use configured links. */
+  resolveNotificationHref?: NotificationDestinationHrefResolver;
+};
+
 export const installInvestmentFeatureLifecycle = (
   widgetProviders: Partial<InvestWidgetProviders> = {},
+  options: InvestmentFeatureLifecycleOptions = {},
 ) => {
+  setNotificationDestinationHrefResolver(options.resolveNotificationHref);
   const notifications = useNotifications();
   const { isSidebarOpen } = storeToRefs(notifications as any) as any;
   setInvestWidgetProviders({
@@ -81,7 +92,7 @@ export const installInvestmentFeatureLifecycle = (
       updateNotificationsData: notifications.updateNotificationsData,
       refreshNotifications: async () => { await notifications.loadAll(); },
       formatNotificationHref: notification => new NotificationFormatter(notification as never).format().buttonHref,
-      fallbackHref: () => getInvestDataAppLinks().notifications,
+      fallbackHref: () => getNotificationDestinationHref({ name: 'notifications' }),
     },
   });
 
@@ -102,5 +113,6 @@ export const installInvestmentFeatureLifecycle = (
 
 export const resetInvestmentFeatureLifecycleForTests = () => {
   installed = false;
+  setNotificationDestinationHrefResolver(undefined);
   resetInvestWidgetProvidersForTests();
 };

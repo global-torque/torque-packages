@@ -39,6 +39,7 @@ import {
   readExplainerDecision,
   readPermissionDecision,
   resolveNativePushDestination,
+  resolveNativePushTapHref,
   shouldSubscribeNativePushToken,
   type NativePushExplainerDecision,
   type NativePushPlatform,
@@ -939,27 +940,11 @@ async function handleForegroundPush(
 }
 
 function resolveTapDestination(notification: FirebaseNotification): string {
-  const parseResult = parseNativePushNotificationPayload(notification);
-  const fallback = getNotificationsFallbackHref();
-
-  if (!parseResult.ok) {
-    const id = parseRecordCandidate(notification.data)?.notification_id;
-    if (typeof id === "string" && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))) {
-      return `${fallback}?notification_id=${id}`;
-    }
-    return fallback;
-  }
-
-  try {
-    return resolveNativePushDestination(
-      getInvestRuntimeAdapters().notifications?.formatNotificationHref(
-        parseResult.notification,
-      ) ?? "",
-      fallback,
-    );
-  } catch {
-    return fallback;
-  }
+  return resolveNativePushTapHref(
+    notification,
+    record => getInvestRuntimeAdapters().notifications?.formatNotificationHref(record),
+    getNotificationsFallbackHref(),
+  );
 }
 
 function routePushTapDestination(

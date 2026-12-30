@@ -136,8 +136,29 @@ export interface IPlaidLinkTokenResponse {
   request_id: string;
 }
 
+// OpenAPI `wallet_swaggerPlaidAccountBalance`.
+export interface IPlaidAccountBalance {
+  available: number | null;
+  current: number | null;
+  limit: number | null;
+  iso_currency_code: string | null;
+  unofficial_currency_code: string | null;
+  last_updated_datetime?: string | null;
+}
+
+// OpenAPI `wallet_swaggerBankAccountSummary`, required fields only.
+export interface IPlaidBankAccountSummary {
+  account_id: string;
+  mask: string | null;
+  name: string;
+  official_name: string | null;
+  subtype: string | null;
+  type: string;
+  balances: IPlaidAccountBalance;
+}
+
 export interface IPlaidLinkExchange {
-  accounts: [];
+  accounts: IPlaidBankAccountSummary[];
   access_token: string;
 }
 

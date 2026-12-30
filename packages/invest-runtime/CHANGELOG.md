@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.8 - 2026-12-26
+
+- `useProfilesStore` logs out only when loading the user returns 401 or 404 (user not found). A server, network or other HTTP error no longer signs the user out.
+- Type the `loadUserProfiles` and `loadInvestment` adapter ports as `Promise<unknown>`. Their callers only await them, so hosts can return their repository calls without a cast.
+- The native push parser rejects a full record when its own `id` or an object ID is malformed, such as `"0123"`, or when `data.object_id` and `fields.object_id` differ. The result keeps such a record in `unverifiedRecord`. `resolveNativePushTapHref` routes a tap: a rejected record, or one that names no screen, is looked up in the inbox by a valid `notification_id`, unless that ID names another record; without one the tap opens what the inbox button opens.
+- `RuntimeWalletSettingsModel.createLinkExchangeState` accepts a `null` account `mask`, as the wallet API can return it.
+
 ## 0.5.7 - 2026-12-25
 
 - Forward the notification ID from Firebase and Android local taps to the authenticated notifications page. Preserve existing full-notification destinations.

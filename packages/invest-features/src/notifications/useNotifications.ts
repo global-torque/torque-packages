@@ -17,8 +17,7 @@ import {
   createInitialActionState,
   type ActionState,
 } from '@global-torque/invest-data/repository';
-import { NotificationFormatter } from './notificationFormatter.ts';
-import { getInvestDataAppLinks } from '@global-torque/invest-data/service/dataClientConfig';
+import { NotificationFormatter, getNotificationDestinationHref } from './notificationFormatter.ts';
 
 export interface NotificationFilter {
   value: string;
@@ -61,11 +60,11 @@ export const useNotifications = defineStore('notifications', () => {
       notification.status,
       notification.type,
       notification.content,
-      JSON.stringify(notification.data?.fields ?? {}),
+      JSON.stringify(notification.data ?? {}),
     ].join('|'),
     format: notification => new NotificationFormatter(notification).format(),
   });
-  const notificationsHref = computed(() => getInvestDataAppLinks().notifications);
+  const notificationsHref = computed(() => getNotificationDestinationHref({ name: 'notifications' }));
 
   const unreadNotificationsCount = computed(() => formattedNotifications.value.reduce(
     (count, item) => count + (item.status === 'unread' && item.type !== 'internal' ? 1 : 0),

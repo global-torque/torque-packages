@@ -61,6 +61,15 @@ native-push normalization does not check those fields. Matching notification
 IDs replace the existing row, and internal notifications remain outside the
 visible feed and unread count.
 
+## Notification destinations
+
+`NotificationFormatter` picks one `destination` per notification, such as
+`profile.wallet` with its `profileId`. `buttonHref` is built from that
+destination. A host can pass `resolveNotificationHref` to
+`installInvestmentFeatureLifecycle`, so its router builds the URL, including
+the native push fallback link. Without a resolver, or when it returns nothing
+or throws, the configured app links are used. A destination without a valid ID is `notifications`.
+
 ## Notification table composition
 
 `VNotificationTable` accepts optional `row-actions` and `after-row` slots.
