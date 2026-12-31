@@ -28,7 +28,7 @@ const {
   filterSettings, tabsSettings, currentTab, search, showSearch,
   showFilter, filterResults, notificationUserLength, showMarkAll,
   showFilterPagination: showFilterPaginationStore,
-  isLoading, tableData,
+  isLoading, isLoadFailed, tableData,
 } = storeToRefs(notificationsStore);
 
 const data = computed(() => (
@@ -123,7 +123,25 @@ const onApplyFilter = (items: NotificationFilter[]) => {
           :key="index"
         />
       </TableBody>
-      <TableBody v-else-if="data.length">
+      <TableBody v-else-if="isLoadFailed || data.length">
+        <TableEmpty
+          v-if="isLoadFailed"
+          :colspan="2"
+        >
+          <div
+            role="alert"
+            class="flex flex-col items-center"
+          >
+            <p>Notifications could not be loaded.</p>
+            <Button
+              variant="link"
+              size="sm"
+              @click.stop="notificationsStore.retryLoad()"
+            >
+              Try again
+            </Button>
+          </div>
+        </TableEmpty>
         <template
           v-for="item in data"
           :key="item.id"

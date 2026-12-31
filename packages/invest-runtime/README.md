@@ -109,10 +109,11 @@ their source behavior.
 
 `RuntimeNotificationsAdapter.updateNotificationsData` receives a parsed
 `INotification`, not a transport string. The runtime validates canonical share
-fields before WebSocket routing. Feature adapters retain their field validation
-because native push normalization does not establish that canonical-share
-contract. Reconnect, focus, visibility, timers, and write success do not trigger
-business-data reads from this runtime.
+fields before WebSocket routing. A native push is not a record: the
+runtime reads only its `data.notification_id`. A tap opens the inbox with that
+ID, and a push in an open app calls `refreshNotifications`. Reconnect, focus,
+visibility, timers, and write success do not trigger business-data reads from
+this runtime.
 
 `./native-push` exposes `NativePushRegistrationResult`, `NativePushEnrollmentState`, and `useNativePushEnrollmentState()`. Native enrollment runs only after the existing bridge installation supplies its authenticated `subscribeDevice` callback. The readonly enrollment state exposes availability, consent, OS permission, and linkage phase without exposing a token, account identifier, or raw error.
 

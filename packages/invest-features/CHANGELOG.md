@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The notification list shows a failed first load with a retry, keeps its rows during a refresh, and loads fully when a live notification comes first. Live updates and reads that happen during a load are kept. `useNotifications()` adds `isListLoaded`, `isLoadFailed` and `retryLoad`, and `formattedNotifications` is now read-only.
+- `loadAll` and `useRepositoryProfiles().getUser` run one request at a time. A call during a request gets one more request that starts after it, and waiting calls share it. Only plain user reads before any user is loaded share the running request. A user or profile write during a user read makes it fetch again, and so does "mark all as read" during a list load. Each request now fails after 30 seconds.
+- `loadData` no longer loads an empty list again after it was loaded.
+
 ## 0.5.8 - 2026-12-26
 
 - `useRepositoryProfiles().getUser` shares one request between plain reads that start before any user is loaded, so a page load fetches `/auth/user` once. A read after a user or profile change never joins an older one. Reads after the user is loaded still always fetch.

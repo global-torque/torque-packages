@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A native push is read only by its `data.notification_id`. A tap opens the inbox with that ID, and without a valid one the inbox itself. A push in the open app calls `refreshNotifications`, and the Android message does not wait for it. **Breaking:** remove `parseNativePushNotificationPayload`, `getForegroundPushHandling`, `NativePushPayloadParseResult`, `RuntimeNotificationLike` and `RuntimeNotificationsAdapter.formatNotificationHref`. `resolveNativePushTapHref` now takes the push and the inbox URL.
+- **Breaking:** remove `ensureInvestmentsLoaded`, `hasInvestment`, `getCurrentInvestmentId`, `isCurrentInvestmentComplete`, `clearCurrentInvestment` and `loadInvestment` from `RuntimeInvestmentAdapter`. No package calls them.
+
 ## 0.5.8 - 2026-12-26
 
 - `useProfilesStore` logs out only when loading the user returns 401 or 404 (user not found). A server, network or other HTTP error no longer signs the user out.

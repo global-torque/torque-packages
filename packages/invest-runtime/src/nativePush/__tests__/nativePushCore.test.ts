@@ -2,19 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   clearNativePushTokenSyncState,
   getNativePushPlatform,
-  getForegroundPushHandling,
   hasSyncedNativePushToken,
   isAndroidCapacitorRuntime,
   isNativePushCapacitorRuntime,
   markNativePushTokenSynced,
   NATIVE_PUSH_NOTIFICATIONS_FALLBACK_PATH,
-  parseNativePushNotificationPayload,
   persistExplainerDecision,
   persistPermissionDecision,
   readExplainerDecision,
   readPermissionDecision,
   resolveNativePushDestination,
   resolveNativePushFlowAction,
+  resolveNativePushTapHref,
   shouldSubscribeNativePushToken,
 } from '../nativePushCore.ts';
 
@@ -31,26 +30,6 @@ function createStorage() {
     },
   };
 }
-
-const validNotification = {
-  id: 101,
-  user_id: 55,
-  content: 'Wallet balance changed',
-  status: 'unread',
-  type: 'wallet',
-  created_at: '2026-03-31T14:03:32.739576+00:00',
-  updated_at: '2026-03-31T14:03:32.739576+00:00',
-  data: {
-    obj: 'wallet',
-    object_id: 55,
-    fields: {
-      object_id: 55,
-      profile: {
-        id: 55,
-      },
-    },
-  },
-};
 
 describe('nativePushCore', () => {
   it('detects Android and iOS Capacitor runtime as native push eligible', () => {
@@ -189,126 +168,15 @@ describe('nativePushCore', () => {
     expect(shouldSubscribeNativePushToken(storage, 'user-1', 'android', 'token-1')).toBe(true);
   });
 
-  it('parses a valid full notification payload', () => {
-    const result = parseNativePushNotificationPayload(validNotification);
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.notification).toMatchObject({
-        id: 101,
-        user_id: 55,
-        type: 'wallet',
-        data: {
-          obj: 'wallet',
-          object_id: 55,
-          fields: {
-            type: 'wallet',
-          },
-        },
-      });
-    }
-  });
-
-  it('parses a stringified notification nested in Capacitor data', () => {
-    const result = parseNativePushNotificationPayload({
-      id: 'native-id',
-      data: {
-        notification: JSON.stringify(validNotification),
-      },
-    });
-
-    expect(result.ok).toBe(true);
-  });
-
-  it('parses a notification with stringified nested data from FCM data values', () => {
-    const result = parseNativePushNotificationPayload({
-      data: {
-        notificationPayload: JSON.stringify({
-          ...validNotification,
-          data: JSON.stringify(validNotification.data),
-        }),
-      },
-    });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.notification.data.fields).toMatchObject({
-        object_id: 55,
-        type: 'wallet',
-      });
-    }
-  });
-
-  it('parses a flattened full notification object from FCM data values', () => {
-    const result = parseNativePushNotificationPayload({
-      data: {
-        id: '101',
-        user_id: '55',
-        content: 'Wallet balance changed',
-        status: 'unread',
-        type: 'wallet',
-        created_at: '2026-03-31T14:03:32.739576+00:00',
-        updated_at: '2026-03-31T14:03:32.739576+00:00',
-        obj: 'wallet',
-        object_id: '55',
-        fields: JSON.stringify({
-          object_id: 55,
-          profile: {
-            id: 55,
-          },
-        }),
-      },
-    });
-
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.notification).toMatchObject({
-        id: 101,
-        user_id: 55,
-        data: {
-          obj: 'wallet',
-          object_id: 55,
-        },
-      });
-    }
-  });
-
   it.each([
-    // data.object_id, fields.object_id, parsed ID (null: rejected)
-    [55, 55, 55], ['55', 55, 55], [55, '55', 55], ['55', undefined, 55], [55, 0, 55], [55, '', 55],
-    [0, 123, 0], ['0', undefined, 0], ['', 123, 0], [0, 0, 0],
-    [undefined, 123, null], [null, 123, null],
-    ['0123', 123, null], ['12a', undefined, null], [-1, 123, null], [1.5, undefined, null], [2 ** 53, undefined, null],
-    [123, '0123', null], [0, 'abc', null], [124, 123, null], ['124', 123, null],
-  ])('reads object IDs data=%s fields=%s as %s', (dataObjectId, fieldsObjectId, expected) => {
-    const result = parseNativePushNotificationPayload({
-      ...validNotification,
-      data: { ...validNotification.data, object_id: dataObjectId, fields: { ...validNotification.data.fields, object_id: fieldsObjectId } },
-    });
-
-    expect(result.ok ? result.notification.data.object_id : null).toBe(expected);
-  });
-
-  it.each([true, 1.5, -1, 0, '0101', 2 ** 53, null])('rejects a record whose own ID is %s', (id) => {
-    expect(parseNativePushNotificationPayload({ ...validNotification, id }).ok).toBe(false);
-  });
-
-  it('rejects partial payloads and selects foreground refresh behavior', () => {
-    const result = parseNativePushNotificationPayload({
-      data: {
-        id: 101,
-        type: 'wallet',
-      },
-    });
-
-    expect(result.ok).toBe(false);
-    expect(getForegroundPushHandling(result)).toBe('refresh');
-  });
-
-  it('selects direct hydration for valid foreground payloads', () => {
-    const result = parseNativePushNotificationPayload(validNotification);
-
-    expect(getForegroundPushHandling(result)).toBe('hydrate');
+    ['its notification ID', { notification_id: '9101' }, '/inbox?tab=all&notification_id=9101#top'],
+    // Only `notification_id` counts, whatever else the push holds.
+    ['its notification ID, not a record inside it', { notification_id: '9101', id: '9102', notification: '{"id":9103}' }, '/inbox?tab=all&notification_id=9101#top'],
+    ['no notification ID', { id: '9102', notification: '{"id":9103}' }, '/inbox?tab=all#top'],
+    ['a malformed notification ID', { notification_id: '1&redirect=/wallet' }, '/inbox?tab=all#top'],
+    ['no data', undefined, '/inbox?tab=all#top'],
+  ])('opens the inbox for a push with %s', (_, data, expected) => {
+    expect(resolveNativePushTapHref({ id: 'firebase-message', data }, '/inbox?tab=all#top')).toBe(expected);
   });
 
   it('uses the notifications fallback when tap route resolution has no destination', () => {

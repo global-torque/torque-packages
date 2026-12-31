@@ -16,7 +16,6 @@ export type RuntimeInvestmentLike = {
   id?: string | number;
 };
 
-export type RuntimeNotificationLike = unknown;
 
 export interface RuntimeAuthAdapter {
   getSession: () => Promise<ISession | null | undefined>;
@@ -118,7 +117,6 @@ export interface RuntimeAnalyticsAdapter {
 export interface RuntimeNotificationsAdapter {
   updateNotificationsData: (notification: INotification) => void;
   refreshNotifications: () => Promise<void>;
-  formatNotificationHref: (notification: RuntimeNotificationLike) => string;
   fallbackHref: () => string;
 }
 
@@ -158,13 +156,6 @@ export interface RuntimeDashboardOfflineAdapter {
 }
 
 export interface RuntimeInvestmentAdapter {
-  ensureInvestmentsLoaded: (profileId: string) => Promise<void>;
-  hasInvestment: (investmentId: string) => boolean;
-  getCurrentInvestmentId: () => string | number | undefined;
-  isCurrentInvestmentComplete?: (investmentId: string) => boolean;
-  clearCurrentInvestment?: () => void;
-  /** Callers only await it, so a host may resolve with the loaded investment. */
-  loadInvestment: (investmentId: string) => Promise<unknown>;
   getInvestUnconfirmed: (
     slug: string,
     profileId: number | string,

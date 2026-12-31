@@ -26,12 +26,10 @@ import { useGlobalAlert } from '../globalAlert/useGlobalAlert';
 import {
   clearNativePushTokenSyncState,
   createNativePushTokenSyncKey,
-  getForegroundPushHandling,
   getNativePushPlatform,
   markNativePushTokenSynced,
   NATIVE_PUSH_DEFAULT_CHANNEL_ID,
   NATIVE_PUSH_NOTIFICATIONS_FALLBACK_PATH,
-  parseNativePushNotificationPayload,
   persistCurrentNativePushToken,
   persistExplainerDecision,
   persistNativePushTokenRefresh,
@@ -43,7 +41,6 @@ import {
   shouldSubscribeNativePushToken,
   type NativePushExplainerDecision,
   type NativePushPlatform,
-  type NativePushPayloadParseResult,
 } from "./nativePushCore.ts";
 
 type NativePushModules = {
@@ -824,22 +821,17 @@ function createLocalNotificationId(notification: FirebaseNotification): number {
   );
 }
 
-function getSafeForegroundText(
-  notification: FirebaseNotification,
-  parseResult: NativePushPayloadParseResult,
-) {
+function getSafeForegroundText(notification: FirebaseNotification) {
   return {
     title: notification.title?.trim() || `${getInvestRuntimeConfig().brand.title} update`,
     body:
       notification.body?.trim() ||
-      (parseResult.ok ? parseResult.notification.content : "") ||
       `Open ${getInvestRuntimeConfig().brand.title} to view the latest update.`,
   };
 }
 
 async function showAndroidForegroundNotification(
   notification: FirebaseNotification,
-  parseResult: NativePushPayloadParseResult,
   LocalNotifications?: LocalNotificationsPlugin,
   receipt?: ForegroundPushReceipt,
 ) {
@@ -847,7 +839,7 @@ async function showAndroidForegroundNotification(
     return;
   }
 
-  const { title, body } = getSafeForegroundText(notification, parseResult);
+  const { title, body } = getSafeForegroundText(notification);
 
   try {
     const permissionStatus = await LocalNotifications.checkPermissions();
@@ -897,26 +889,9 @@ async function handleForegroundPush(
     return;
   }
 
-  const parseResult = parseNativePushNotificationPayload(notification);
-  const notifications = getInvestRuntimeAdapters().notifications;
-
-  if (
-    getForegroundPushHandling(parseResult) === "hydrate" &&
-    parseResult.ok &&
-    notifications
-  ) {
+  const refreshList = async () => {
     try {
-      notifications.updateNotificationsData(parseResult.notification);
-    } catch (error) {
-      if (isCurrentCommittedNativePushListener(lifetime, listenerGeneration)) {
-        reportError(error, "Failed to update notifications from push", {
-          source: "nativePush",
-        });
-      }
-    }
-  } else {
-    try {
-      await notifications?.refreshNotifications();
+      await getInvestRuntimeAdapters().notifications?.refreshNotifications();
     } catch (error) {
       if (isCurrentCommittedNativePushListener(lifetime, listenerGeneration)) {
         reportError(error, "Failed to refresh notifications from push", {
@@ -924,27 +899,23 @@ async function handleForegroundPush(
         });
       }
     }
-  }
+  };
 
-  if (
+  // A slow list request must not delay the message on the screen.
+  await Promise.all([
+    refreshList(),
     nativeModules.platform === "android"
-    && isCurrentCommittedNativePushListener(lifetime, listenerGeneration)
-  ) {
-    await showAndroidForegroundNotification(
-      notification,
-      parseResult,
-      nativeModules.LocalNotifications,
-      receipt,
-    );
-  }
+      ? showAndroidForegroundNotification(
+        notification,
+        nativeModules.LocalNotifications,
+        receipt,
+      )
+      : undefined,
+  ]);
 }
 
 function resolveTapDestination(notification: FirebaseNotification): string {
-  return resolveNativePushTapHref(
-    notification,
-    record => getInvestRuntimeAdapters().notifications?.formatNotificationHref(record),
-    getNotificationsFallbackHref(),
-  );
+  return resolveNativePushTapHref(notification, getNotificationsFallbackHref());
 }
 
 function routePushTapDestination(

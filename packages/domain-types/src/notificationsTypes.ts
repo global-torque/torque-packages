@@ -22,12 +22,16 @@ export interface INotificationToken {
 export interface INotificationProfile extends Partial<Omit<IProfileIndividual, 'id'>> {
   ID?: number | string;
   id?: number | string;
+  Type?: string;
 }
 
 export interface INotificationDataFields {
   kyc_status?: InvestKycTypes;
   accreditation_status?: AccreditationTypes;
   funding_status?: string;
+  funding_type?: string;
+  /** The offer of an investment. Producers send only some of its fields. */
+  offer?: Record<string, unknown>;
   status?: string;
   object_id?: number | string;
   source_file_id?: number | string;
