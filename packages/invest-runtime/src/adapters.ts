@@ -156,13 +156,6 @@ export interface RuntimeDashboardOfflineAdapter {
 }
 
 export interface RuntimeInvestmentAdapter {
-  ensureInvestmentsLoaded: (profileId: string) => Promise<void>;
-  hasInvestment: (investmentId: string) => boolean;
-  getCurrentInvestmentId: () => string | number | undefined;
-  isCurrentInvestmentComplete?: (investmentId: string) => boolean;
-  clearCurrentInvestment?: () => void;
-  /** Callers only await it, so a host may resolve with the loaded investment. */
-  loadInvestment: (investmentId: string) => Promise<unknown>;
   getInvestUnconfirmed: (
     slug: string,
     profileId: number | string,
