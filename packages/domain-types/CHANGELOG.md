@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added deposit action and leg contracts, vault submission and operation-stage
+  constants, and nullable vault deposit-sequence and custody-operation DTOs.
+
 ## 0.4.15 candidate
 
 - Reissued the framework cohort with the shared UI portal-layer and exact
