@@ -47,7 +47,8 @@ This package owns DTOs, status constants, request/response shapes, and data-shap
 - `settingsTypes`: session activity and formatted session contracts.
 - `walletTypes`: custodial wallet status constants, funding-source, wallet, transaction, and Plaid response contracts.
 - `vaultTypes`: ERC-7540 deployment, position, redemption, signing, operation,
-  and fund-manager fulfillment contracts with exact raw-string amounts.
+  deposit-sequence, custody-operation, and fund-manager fulfillment contracts
+  with exact raw-string amounts and deposit-operation status constants.
 
 ## Offer regulatory arrays
 

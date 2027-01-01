@@ -20,14 +20,54 @@ export const VaultOperationStatuses = {
 export type VaultOperationStatus =
   typeof VaultOperationStatuses[keyof typeof VaultOperationStatuses];
 
+export const VaultSubmissionStatuses = {
+  pending: 'pending',
+  submitted: 'submitted',
+  confirmed: 'confirmed',
+  failed: 'failed',
+} as const;
+
+export type VaultSubmissionStatus =
+  typeof VaultSubmissionStatuses[keyof typeof VaultSubmissionStatuses];
+
+export const VaultOperationStages = {
+  awaiting_signature: 'awaiting_signature',
+  signing_or_submitting: 'signing_or_submitting',
+  detected_provisional: 'detected_provisional',
+  expired: 'expired',
+  rejected: 'rejected',
+  abandoned: 'abandoned',
+  ...VaultOperationStatuses,
+} as const;
+
 export type VaultOperationStage =
-  | 'awaiting_signature'
-  | 'signing_or_submitting'
-  | 'detected_provisional'
-  | 'expired'
-  | 'rejected'
-  | 'abandoned'
-  | VaultOperationStatus;
+  typeof VaultOperationStages[keyof typeof VaultOperationStages];
+
+export const DepositAction = {
+  Sign: 'sign',
+  Armed: 'armed',
+  CallRegistered: 'call_registered',
+  HashRegistered: 'hash_registered',
+  Wait: 'wait',
+  Completed: 'completed',
+  Cancelled: 'cancelled',
+} as const;
+
+export type DepositAction = typeof DepositAction[keyof typeof DepositAction];
+
+export const SUBMITTED_DEPOSIT_ACTIONS: readonly DepositAction[] = [
+  DepositAction.Armed,
+  DepositAction.CallRegistered,
+  DepositAction.HashRegistered,
+];
+
+export const DepositLeg = {
+  Cleanup: 'cleanup',
+  Approval: 'approval',
+  Pull: 'pull',
+} as const;
+
+export type DepositLeg = typeof DepositLeg[keyof typeof DepositLeg];
 
 export interface VaultOperationFinality {
   block_number: number | string;
@@ -205,6 +245,20 @@ export interface VaultPosition {
     };
     redemptions: VaultRedemption[];
   };
+}
+
+export interface VaultCustodyOperation {
+  id: number;
+  status: VaultOperationStatus;
+  selector: string;
+  transactionHash: string | null;
+  failureReason?: string | null;
+}
+
+export interface VaultDepositSequence {
+  operationId: number | null;
+  leg: DepositLeg | null;
+  action: DepositAction;
 }
 
 export interface CreateVaultRedemptionRequest {

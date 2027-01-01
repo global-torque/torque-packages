@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added deposit action and leg contracts, vault submission and operation-stage
+  constants, and nullable vault deposit-sequence and custody-operation DTOs.
+
 ## 0.5.5 - 2026-12-01
 
 - Reissue the required framework release cohort without domain contract changes.
