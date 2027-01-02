@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add `reasonable_belief` to the accreditation status contract and expose a distinct `isAccreditationReasonableBelief` formatted-profile flag.
+- Require investment deposit `vault_status` and remove its `request_effect_id`, `request_effect_state`, and `request_locked_at` fields. Redemption and shared lifecycle contracts are unchanged.
 
 ## 0.5.6 - 2026-12-09
 

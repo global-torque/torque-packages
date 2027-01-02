@@ -10,6 +10,18 @@ export const VaultProtocolStates = {
 export type VaultProtocolState =
   typeof VaultProtocolStates[keyof typeof VaultProtocolStates];
 
+export const InvestmentVaultStatuses = {
+  not_started: 'not_started',
+  committed: 'committed',
+  insufficient_capacity: 'insufficient_capacity',
+  pending: 'pending',
+  claimable: 'claimable',
+  claimed: 'claimed',
+} as const;
+
+export type InvestmentVaultStatus =
+  typeof InvestmentVaultStatuses[keyof typeof InvestmentVaultStatuses];
+
 export const VaultOperationStatuses = {
   created: 'created',
   submitted: 'submitted',
@@ -161,10 +173,9 @@ export interface VaultPosition {
     deployment: VaultDeployment;
     deposit: {
       investment_id: number;
+      vault_status: InvestmentVaultStatus;
       protocol_state: VaultProtocolState;
       request_origin: 'application' | 'chain';
-      request_effect_id: number | null;
-      request_effect_state?: 'assigned' | 'unassigned';
       request_controller: {
         chain_account_id: number;
         address: string;
@@ -182,7 +193,6 @@ export interface VaultPosition {
         released_at: string | null;
         refunded_at: string | null;
       };
-      request_locked_at: string | null;
       asset_amount_raw: string;
       share_amount_raw: string;
       pending_assets_raw: string;

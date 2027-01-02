@@ -943,6 +943,10 @@ function resolveTapDestination(notification: FirebaseNotification): string {
   const fallback = getNotificationsFallbackHref();
 
   if (!parseResult.ok) {
+    const id = parseRecordCandidate(notification.data)?.notification_id;
+    if (typeof id === "string" && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))) {
+      return `${fallback}?notification_id=${id}`;
+    }
     return fallback;
   }
 

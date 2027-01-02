@@ -3,6 +3,7 @@ import { ApiClient } from '../service/apiClient.ts';
 import { createApiClientHooks } from '../service/apiClientHooks.ts';
 import { createVaultClient } from '../vault.ts';
 import type { VaultResource } from '@global-torque/sdk/resources/vault';
+import type { VaultPosition } from '@global-torque/domain-types';
 
 const jsonResponse = (value: unknown) => new Response(JSON.stringify(value), {
   headers: { 'content-type': 'application/json' },
@@ -10,37 +11,72 @@ const jsonResponse = (value: unknown) => new Response(JSON.stringify(value), {
 
 describe('Vault client', () => {
   it('loads exact nested Vault positions from the investment API', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
-      position: {
-        offer_id: 42,
-        profile_id: 9,
-        vault: {
-          deployment: {
-            contract_id: 7,
-            status: 'verified',
-            chain: 'ethereum-sepolia',
+    const expectedPosition: VaultPosition = {
+      offer_id: 42,
+      profile_id: 9,
+      vault: {
+        deployment: {
+          contract_id: 7,
+          status: 'verified',
+          chain: 'ethereum-sepolia',
+          address: '0x1111111111111111111111111111111111111111',
+          asset: {
+            symbol: 'USDC',
+            address: '0x2222222222222222222222222222222222222222',
+            decimals: 6,
+          },
+          share: {
+            symbol: 'RWA',
             address: '0x1111111111111111111111111111111111111111',
-            asset: {
-              symbol: 'USDC',
-              address: '0x2222222222222222222222222222222222222222',
-              decimals: 6,
-            },
-            share: {
-              symbol: 'RWA',
-              address: '0x1111111111111111111111111111111111111111',
-              decimals: 18,
-            },
+            decimals: 18,
           },
-          deposit: null,
-          position: {
-            share_balance_raw: '250000000000000000',
-            historical_claimed_shares_raw: '0',
-            available_to_redeem_shares_raw: '250000000000000000',
-          },
-          redemptions: [],
         },
+        deposit: {
+          investment_id: 12,
+          vault_status: 'claimable',
+          protocol_state: 'claimable',
+          request_origin: 'application',
+          request_controller: {
+            chain_account_id: 11,
+            address: '0x1111111111111111111111111111111111111111',
+          },
+          price_source: null,
+          price_usdc_raw: '1000000',
+          nav_record_id: null,
+          nav_version: null,
+          priced_at: null,
+          custody: {
+            state: 'funded',
+            wallet_address: null,
+            funded_at: null,
+            refund_locked_at: null,
+            released_at: null,
+            refunded_at: null,
+          },
+          asset_amount_raw: '1000000',
+          share_amount_raw: '1000000000000000000',
+          pending_assets_raw: '0',
+          claimable_assets_raw: '0',
+          claimable_shares_raw: '1000000000000000000',
+          claimed_assets_raw: '0',
+          claimed_shares_raw: '0',
+          controller_aggregate: {
+            pending_assets_raw: '0',
+            claimable_assets_raw: '0',
+            unassigned_pending_assets_raw: '0',
+            unassigned_claimable_assets_raw: '0',
+          },
+          operations: {},
+        },
+        position: {
+          share_balance_raw: '250000000000000000',
+          historical_claimed_shares_raw: '0',
+          available_to_redeem_shares_raw: '250000000000000000',
+        },
+        redemptions: [],
       },
-    }));
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ position: expectedPosition }));
     const hooks = createApiClientHooks({
       createRequestId: () => 'vault-position-request',
       isOnline: () => true,
@@ -59,6 +95,11 @@ describe('Vault client', () => {
     const headers = new Headers((fetchMock.mock.calls[0]?.[1] as RequestInit).headers);
     expect(headers.get('x-request-id')).toBe('vault-position-request');
     expect(position.profile_id).toBe(9);
+    expect(position.vault.deposit).toMatchObject({
+      vault_status: 'claimable',
+      claimable_assets_raw: '0',
+      claimable_shares_raw: '1000000000000000000',
+    });
     expect(position.vault.position.available_to_redeem_shares_raw)
       .toBe('250000000000000000');
   });

@@ -48,6 +48,8 @@ This package owns DTOs, status constants, request/response shapes, and data-shap
 - `walletTypes`: custodial wallet status constants, funding-source, wallet, transaction, and Plaid response contracts.
 - `vaultTypes`: ERC-7540 deployment, position, redemption, signing, operation,
   and fund-manager fulfillment contracts with exact raw-string amounts.
+  Investment deposits require `vault_status` using `InvestmentVaultStatuses`.
+  Their `request_effect_id`, `request_effect_state`, and `request_locked_at` fields are removed; redemption and shared lifecycle fields remain unchanged.
 
 ## Offer regulatory arrays
 
